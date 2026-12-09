@@ -1,0 +1,532 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
+  <title>soundwich</title>
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <!-- Chromium向け Liquid Glass 屈折フィルタ -->
+  <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
+    <filter id="lg-refract-alarm" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage id="lg-map-alarm" x="0" y="0" preserveAspectRatio="none" result="map" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="36" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="lg-refract-header" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage id="lg-map-header" x="0" y="0" preserveAspectRatio="none" result="map" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="36" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="lg-refract-menu" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage id="lg-map-menu" x="0" y="0" preserveAspectRatio="none" result="map" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+    <filter id="lg-refract-chooser" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage id="lg-map-chooser" x="0" y="0" preserveAspectRatio="none" result="map" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" />
+    </filter>
+  </svg>
+
+  <!-- 後々のDB読み込み時に使用するロード画面（初期状態は非表示） -->
+  <div class="app-loader" id="appLoader" role="status" aria-label="Loading" hidden>
+    <div class="app-loader-wrap">
+      <div class="app-loader-logo" aria-hidden="true">
+        <span class="app-loader-tri app-loader-tri--back"></span>
+        <span class="app-loader-tri app-loader-tri--front"></span>
+      </div>
+      <p class="app-loader-label">SANDWICH</p>
+    </div>
+  </div>
+
+  <div class="viewport-stage" data-device="auto">
+    <div class="app-frame" id="appFrame">
+      <!-- PC / ルーム一覧用ヘッダー -->
+      <header class="app-header" id="appHeader">
+        <button type="button" class="profile-trigger" id="openProfileBtn" title="プロフィールを編集">
+          <span class="avatar avatar-sm" id="headerAvatar"></span>
+          <span class="profile-name" id="headerProfileName">あんみつ</span>
+        </button>
+
+        <div class="brand-logo" role="img" aria-label="soundwich">
+          <div class="sandwich-logo" aria-hidden="true">
+            <span class="tri tri--back"></span>
+            <span class="tri tri--front"></span>
+          </div>
+          <span class="brand-name">soundwich</span>
+        </div>
+
+        <div class="header-right">
+          <button type="button" class="icon-btn" id="openSettingsBtn" title="設定" aria-label="設定">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <circle cx="12" cy="12" r="3"></circle>
+              <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <!-- ヘッダー直下のシームレス展開エリア（設定 / プロフィール） -->
+      <section class="accordion-wrap top-inline-drawer" id="topInlineDrawer" aria-hidden="true">
+        <div class="accordion-inner">
+          <!-- 設定パネル -->
+          <div class="inline-drawer-inner" id="settingsDrawerPanel" hidden>
+            <div class="inline-drawer-head">
+              <span class="inline-drawer-title">設定</span>
+              <button type="button" class="text-close-btn" id="closeTopDrawerBtn1" aria-label="閉じる">✕</button>
+            </div>
+
+            <div class="settings-grid">
+              <div class="field">
+                <span class="field-label">テーマカラー（4色パレット）</span>
+                <div class="palette-list" id="themePaletteList">
+                  <!-- JSで4色パレットを描画 -->
+                </div>
+              </div>
+
+              <div class="settings-side-col">
+                <div class="field">
+                  <span class="field-label">あなたのユーザーID</span>
+                  <div class="inline-id-row">
+                    <code class="mono-id" id="settingsUserIdDisplay">user_01</code>
+                    <button type="button" class="btn btn-secondary btn-sm" id="copySettingsUserIdBtn">コピー</button>
+                  </div>
+                  <p class="field-hint">このIDを相手に共有するとトークルームに招待してもらえます。</p>
+                </div>
+
+              </div>
+            </div>
+          </div>
+
+          <!-- プロフィールパネル -->
+          <form class="inline-drawer-inner" id="profileDrawerPanel" hidden>
+            <div class="inline-drawer-head">
+              <span class="inline-drawer-title">プロフィール</span>
+              <button type="button" class="text-close-btn" id="closeTopDrawerBtn2" aria-label="閉じる">✕</button>
+            </div>
+
+            <div class="profile-inline-grid">
+              <div class="profile-avatar-edit">
+                <div class="avatar avatar-lg" id="profilePreviewAvatar"></div>
+                <div class="profile-avatar-actions">
+                  <label class="upload-link">
+                    画像を選ぶ
+                    <input type="file" id="profileImageInput" accept="image/*" hidden>
+                  </label>
+                  <div class="color-dots" id="avatarColorPicker" aria-label="アイコンの色"></div>
+                </div>
+              </div>
+
+              <div class="profile-fields-col">
+                <div class="inline-id-row">
+                  <span class="field-label">ID</span>
+                  <code class="mono-id" id="profileUserIdDisplay">user_01</code>
+                  <button type="button" class="btn btn-secondary btn-sm" id="copyProfileUserIdBtn">コピー</button>
+                </div>
+                <input type="text" id="profileNameInput" class="field-input" maxlength="20" placeholder="名前" required>
+                <input type="text" id="profileBioInput" class="field-input" maxlength="160" placeholder="ひとことや自己紹介">
+              </div>
+
+              <div class="inline-actions-end">
+                <button type="button" class="btn btn-ghost" id="logoutBtn">ログアウト</button>
+                <button type="button" class="btn btn-ghost" id="cancelProfileBtn">キャンセル</button>
+                <button type="submit" class="btn btn-primary">保存</button>
+              </div>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- メイン2ペイン（PC: 左右分割 / スマホ: 右からスライドイン） -->
+      <main class="app-main" id="appMain">
+        <!-- 左ペイン：トークルーム一覧（新規作成時は下側を少し開けて一覧をチラ見せ） -->
+        <aside class="room-sidebar" id="roomSidebar" aria-label="トークルーム一覧">
+          <div class="room-list-view" id="roomListView">
+            <div class="room-list" id="roomList">
+              <!-- JSでカードを描画 -->
+            </div>
+
+            <div class="sidebar-footer">
+              <!-- +ボタンを押した場所でアニメーション展開する選択UI -->
+              <div class="add-room-chooser" id="addRoomChooser" aria-hidden="true">
+                <button type="button" class="chooser-action-btn" id="chooseCreateRoomBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M12 20h9"></path>
+                    <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                  </svg>
+                  <span>新しく作る</span>
+                </button>
+                <button type="button" class="chooser-action-btn" id="chooseJoinRoomBtn">
+                  <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path>
+                    <polyline points="10 17 15 12 10 7"></polyline>
+                    <line x1="15" y1="12" x2="3" y2="12"></line>
+                  </svg>
+                  <span>トークIDで入る</span>
+                </button>
+              </div>
+
+              <button type="button" class="add-room-btn" id="openAddRoomBtn" aria-label="ルームを追加" aria-expanded="false" title="トークルームを追加">
+                <svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                  <line x1="12" y1="5" x2="12" y2="19"></line>
+                  <line x1="5" y1="12" x2="19" y2="12"></line>
+                </svg>
+              </button>
+            </div>
+          </div>
+
+          <!-- ルーム作成時に下側のトーク一覧チラ見せ部分をタップして戻す透明エリア -->
+          <button type="button" class="room-peek-dismiss" id="roomPeekDismiss" aria-label="一覧へ" hidden></button>
+
+          <!-- シームレス展開：ルーム作成・編集・ID参加（アニメーションなし・下側を少し開けて一覧をチラ見せ） -->
+          <div class="sidebar-inline-panel" id="sidebarRoomPanel" hidden>
+            <div class="inline-drawer-head">
+              <div class="inline-head-left">
+                <button type="button" class="arrow-back-btn" id="closeSidebarRoomPanelBtn" aria-label="一覧へ">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                </button>
+                <span class="inline-drawer-title" id="roomPanelTitle">新しく作る</span>
+              </div>
+              <button type="button" class="text-close-btn" id="closeSidebarRoomPanelXBtn" aria-label="閉じる">✕</button>
+            </div>
+
+            <form id="roomForm" class="inline-panel-stack">
+              <input type="hidden" id="editingRoomId">
+
+              <div class="room-card room-card-preview" id="roomCardPreview">
+                <div class="room-card-overlay"></div>
+                <div class="room-card-content">
+                  <div class="room-card-name" id="previewRoomName">新しいルーム</div>
+                  <div class="room-card-stats">
+                    <span class="stat-item room-id-preview" id="previewTalkId">ID: sw-0000</span>
+                  </div>
+                </div>
+              </div>
+
+              <label class="field">
+                <span class="field-label">ルーム名</span>
+                <input type="text" id="roomNameInput" class="field-input" maxlength="24" placeholder="例: ゼミ連絡、八木" required>
+              </label>
+
+              <div class="field">
+                <span class="field-label">トークID</span>
+                <div class="inline-id-row">
+                  <code class="mono-id" id="roomTalkIdDisplay">sw-0000</code>
+                  <button type="button" class="icon-btn panel-svg-btn" id="regenRoomIdBtn" title="トークIDを再生成" aria-label="トークIDを再生成">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <polyline points="23 4 23 10 17 10"></polyline>
+                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                    </svg>
+                  </button>
+                  <button type="button" class="icon-btn panel-svg-btn" id="copyRoomIdBtn" data-icon-btn="true" title="トークIDをコピー" aria-label="トークIDをコピー">
+                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                    </svg>
+                  </button>
+                </div>
+              </div>
+
+              <div class="field">
+                <div class="field-label-row">
+                  <span class="field-label">背景（グラデーション・単色）</span>
+                  <label class="icon-btn panel-svg-btn upload-icon-label" title="画像を選ぶ" aria-label="画像を選ぶ">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                    <input type="file" id="roomBgFileInput" accept="image/*" hidden>
+                  </label>
+                </div>
+                <div class="bg-preset-grid" id="bgPresetGrid">
+                  <!-- JSで明度のみ変化の上下グラデーション・単色を描画 -->
+                </div>
+              </div>
+
+              <div class="inline-actions-end">
+                <button type="button" class="btn btn-ghost" id="cancelRoomFormBtn">キャンセル</button>
+                <button type="submit" class="btn btn-primary" id="roomSubmitBtn">作成</button>
+              </div>
+            </form>
+
+            <form id="joinRoomForm" class="inline-panel-stack" hidden>
+              <label class="field">
+                <span class="field-label">トークIDを入力</span>
+                <input type="text" id="joinTalkIdInput" class="field-input" maxlength="32" placeholder="例: cafe-01" autocomplete="off" required>
+              </label>
+              <p class="field-hint">
+                共有されたトークIDで参加できます。<br>
+                お試し用ID: <code>cafe-01</code> / <code>study-02</code>
+              </p>
+              <p class="field-error" id="joinRoomError" hidden></p>
+              <div class="inline-actions-end">
+                <button type="button" class="btn btn-ghost" id="cancelJoinFormBtn">キャンセル</button>
+                <button type="submit" class="btn btn-primary">ルームに入る</button>
+              </div>
+            </form>
+          </div>
+        </aside>
+
+        <!-- 右ペイン：トーク画面（PC/スマホ共通で上部ヘッダーの非表示・展開に対応） -->
+        <section class="chat-pane" id="chatPane" aria-label="トーク画面">
+          <!-- ヘッダー非表示時のフローティング矢印（←：スマホ用）＆点々（⋯：PC/スマホ共通でヘッダー再表示） -->
+          <button type="button" class="mobile-float-btn mobile-float-back" id="mobileFloatBackBtn" aria-label="一覧へ">
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+              <polyline points="15 18 9 12 15 6"></polyline>
+            </svg>
+          </button>
+
+          <button type="button" class="mobile-float-btn chat-dots-btn" id="chatDotsBtn" title="ヘッダーを表示" aria-label="ヘッダーを表示" aria-expanded="false">
+            <span class="dot"></span>
+            <span class="dot"></span>
+            <span class="dot"></span>
+          </button>
+
+          <!-- チャットヘッダー（PCでもスマホでも非表示⇔1列表示の切り替え可能） -->
+          <div class="chat-header-shell" id="chatHeaderShell">
+            <div class="chat-header-shell-inner">
+              <div class="chat-header" id="chatHeader">
+                <button type="button" class="arrow-back-btn chat-header-back-btn" id="mobileHeaderBackBtn" aria-label="一覧へ">
+                  <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                  </svg>
+                </button>
+
+                <button type="button" class="chat-room-trigger" id="chatRoomTrigger" title="タップしてIDやメニューを表示">
+                  <h1 class="chat-room-title" id="chatRoomTitle">グループ</h1>
+                  <span class="chat-room-sub" id="chatRoomSub">17人</span>
+                </button>
+
+                <!-- PCはホバー表示、スマホは1列ヘッダー内にコンパクト収容 -->
+                <div class="chat-header-reveal" id="chatHeaderReveal">
+                  <button type="button" class="chat-room-id-chip" id="chatRoomIdBtn" title="グループIDをコピー">ID: grp-17</button>
+                  <button type="button" class="icon-btn" id="openInviteBtn" title="ユーザーIDで招待" aria-label="ユーザーを招待">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"></path>
+                      <circle cx="8.5" cy="7" r="4"></circle>
+                      <line x1="20" y1="8" x2="20" y2="14"></line>
+                      <line x1="23" y1="11" x2="17" y2="11"></line>
+                    </svg>
+                  </button>
+                  <button type="button" class="icon-btn" id="editCurrentRoomBtn" title="ルーム設定" aria-label="ルーム設定">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M12 20h9"></path>
+                      <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+                    </svg>
+                  </button>
+                  <button type="button" class="icon-btn mobile-only-icon" id="mobileOpenSettingsBtn" title="テーマ・ID設定" aria-label="設定">
+                    <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <circle cx="12" cy="12" r="3"></circle>
+                      <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
+                    </svg>
+                  </button>
+                </div>
+                <button type="button" class="icon-btn header-collapse-btn" id="headerCollapseBtn" title="ヘッダーを隠す" aria-label="ヘッダーを隠す">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+                    <polyline points="18 15 12 9 6 15"></polyline>
+                  </svg>
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- チャットヘッダー直下のシームレス展開：招待 / ルーム設定 -->
+          <div class="accordion-wrap chat-inline-drawer" id="chatInlineDrawer" aria-hidden="true">
+            <div class="accordion-inner">
+              <div class="chat-drawer-body" id="inviteDrawerPanel" hidden>
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title" id="inviteMembersLabel">ユーザーIDで招待</span>
+                  <button type="button" class="text-close-btn" id="closeChatDrawerBtn1" aria-label="閉じる">✕</button>
+                </div>
+                <form id="inviteForm" class="invite-inline-form">
+                  <input type="text" id="inviteUserIdInput" class="field-input" maxlength="32" placeholder="招待するユーザーID（例: user_05）" autocomplete="off" required>
+                  <button type="submit" class="btn btn-primary btn-sm">招待</button>
+                </form>
+                <div class="invite-suggestions" id="inviteSuggestions"></div>
+                <p class="field-error" id="inviteError" hidden></p>
+                <p class="field-success" id="inviteSuccess" hidden></p>
+                <div class="member-inline-list" id="inviteMemberList"></div>
+              </div>
+
+              <form class="chat-drawer-body" id="inlineRoomEditPanel" hidden>
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title">トークルーム設定</span>
+                  <button type="button" class="text-close-btn" id="closeChatDrawerBtn2" aria-label="閉じる">✕</button>
+                </div>
+                <div class="inline-room-edit-row">
+                  <input type="text" id="inlineRoomNameInput" class="field-input" maxlength="24" placeholder="ルーム名" required>
+                  <label class="icon-btn panel-svg-btn upload-icon-label" title="画像を選ぶ" aria-label="画像を選ぶ">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                      <polyline points="21 15 16 10 5 21"></polyline>
+                    </svg>
+                    <input type="file" id="inlineRoomBgFileInput" accept="image/*" hidden>
+                  </label>
+                </div>
+                <div class="bg-preset-grid bg-preset-grid-compact" id="inlineBgPresetGrid"></div>
+                <div class="inline-actions-end">
+                  <button type="submit" class="btn btn-primary btn-sm">変更を保存</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <!-- アラーム表示セクション（直近1件＋スムーズなアコーディオンアニメーション展開） -->
+          <div class="chat-alarm-section" id="chatAlarmSection" hidden>
+            <button type="button" class="chat-alarm-bar" id="chatAlarmBar" aria-expanded="false">
+              <span class="chat-alarm-icon" aria-hidden="true">
+                <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                  <circle cx="12" cy="13" r="8"></circle>
+                  <polyline points="12 9 12 13 14.5 14.5"></polyline>
+                  <path d="M5 3L2 6"></path>
+                  <path d="M22 6l-3-3"></path>
+                </svg>
+              </span>
+              <span class="chat-alarm-time" id="chatAlarmTime"></span>
+              <span class="chat-alarm-title" id="chatAlarmTitle"></span>
+              <span class="chat-alarm-more" id="chatAlarmMore"></span>
+            </button>
+
+            <div class="accordion-wrap chat-alarm-expanded" id="chatAlarmExpanded" aria-hidden="true">
+              <div class="accordion-inner">
+                <div class="alarm-list" id="alarmList"></div>
+              </div>
+            </div>
+          </div>
+
+          <div class="chat-messages" id="chatMessages">
+            <!-- JSでメッセージを描画 -->
+          </div>
+
+          <!-- スマホ長押しアクションメニュー（いいね / 返信 / コピー） -->
+          <div class="mobile-msg-action-menu" id="mobileMsgActionMenu" hidden role="menu" aria-label="メッセージ操作">
+            <button type="button" class="mobile-action-btn" id="mobileActionLikeBtn" role="menuitem">
+              <span class="thumbs-up" aria-hidden="true"></span>
+              <span id="mobileActionLikeLabel">いいね</span>
+            </button>
+            <button type="button" class="mobile-action-btn" id="mobileActionReplyBtn" role="menuitem">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 17 4 12 9 7"></polyline>
+                <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
+              </svg>
+              <span>返信</span>
+            </button>
+            <button type="button" class="mobile-action-btn" id="mobileActionCopyBtn" role="menuitem">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+              </svg>
+              <span>コピー</span>
+            </button>
+          </div>
+
+          <!-- インライン投票作成バー（アニメーション展開） -->
+          <div class="accordion-wrap composer-drawer-wrap" id="pollDrawerWrap" aria-hidden="true">
+            <div class="accordion-inner">
+              <form class="poll-inline-drawer" id="pollForm">
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title">投票を作成</span>
+                  <button type="button" class="text-close-btn" id="closePollDrawerBtn" aria-label="閉じる">✕</button>
+                </div>
+                <input type="text" id="pollQuestionInput" class="field-input" maxlength="80" placeholder="質問（例: 次の定例ミーティングの日程は？）" required>
+                <div class="poll-options-editor" id="pollOptionsList"></div>
+                <div class="poll-inline-controls">
+                  <div class="poll-inline-left">
+                    <button type="button" class="upload-link poll-add-option-link" id="addPollOptionBtn">+ 選択肢を追加</button>
+                    <label class="checkbox-field">
+                      <input type="checkbox" id="pollAllowMultipleInput">
+                      <span>複数選択</span>
+                    </label>
+                  </div>
+                  <button type="submit" class="btn btn-primary btn-sm">作成</button>
+                </div>
+                <p class="field-error" id="pollFormError" hidden></p>
+              </form>
+            </div>
+          </div>
+
+          <!-- インラインアラーム作成バー（アニメーション展開） -->
+          <div class="accordion-wrap composer-drawer-wrap" id="alarmDrawerWrap" aria-hidden="true">
+            <div class="accordion-inner">
+              <form class="alarm-inline-drawer" id="alarmDrawerForm">
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title">アラームをセット</span>
+                  <button type="button" class="text-close-btn" id="closeAlarmDrawerBtn" aria-label="閉じる">✕</button>
+                </div>
+                <div class="alarm-inline-inputs">
+                  <input type="datetime-local" id="alarmDrawerDateTimeInput" class="field-input" required>
+                  <input type="text" id="alarmDrawerTodoInput" class="field-input" maxlength="60" placeholder="やること" required>
+                  <button type="submit" class="btn btn-primary btn-sm">セット</button>
+                </div>
+              </form>
+            </div>
+          </div>
+
+          <div class="reply-bar" id="replyBar" hidden>
+            <div class="reply-bar-body">
+              <span class="reply-bar-label" id="replyBarSender"></span>
+              <span class="reply-bar-text" id="replyBarText"></span>
+            </div>
+            <button type="button" class="reply-bar-close" id="cancelReplyBtn" aria-label="返信を取り消す">&times;</button>
+          </div>
+
+          <div class="image-draft-bar" id="imageDraftBar" hidden>
+            <div class="image-draft-thumbs" id="imageDraftThumbs"></div>
+            <span class="image-draft-count" id="imageDraftCount"></span>
+          </div>
+
+          <!-- 入力欄：画像 → 投票 → アラーム → メッセージ入力 → 送信 -->
+          <form class="chat-composer" id="chatForm">
+            <label class="attach-btn" title="画像を送る（最大5枚・自動圧縮）">
+              <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                <polyline points="21 15 16 10 5 21"></polyline>
+              </svg>
+            </label>
+            <button type="button" class="attach-btn poll-trigger-btn" id="openPollModalBtn" title="投票を作成" aria-label="投票を作成">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <line x1="18" y1="20" x2="18" y2="10"></line>
+                <line x1="12" y1="20" x2="12" y2="4"></line>
+                <line x1="6" y1="20" x2="6" y2="14"></line>
+              </svg>
+            </button>
+            <button type="button" class="attach-btn alarm-trigger-btn" id="openAlarmDrawerBtn" title="アラームをセット" aria-label="アラームをセット">
+              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="13" r="8"></circle>
+                <polyline points="12 9 12 13 14.5 14.5"></polyline>
+                <path d="M5 3L2 6"></path>
+                <path d="M22 6l-3-3"></path>
+              </svg>
+            </button>
+            <input type="text" class="chat-input" id="chatInput" placeholder="メッセージを入力（例: 12/10 15:00 資料提出）" autocomplete="off">
+            <button type="submit" class="send-btn" aria-label="送信" title="送信">
+              <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
+                <polygon points="5 3 19 12 5 21 5 3"></polygon>
+              </svg>
+            </button>
+          </form>
+        </section>
+      </main>
+    </div>
+  </div>
+
+  <!-- 画像拡大表示（写真プレビュー用のみオーバーレイ） -->
+  <div class="modal-backdrop" id="imageViewerModal" hidden>
+    <div class="image-viewer-box">
+      <button type="button" class="image-viewer-close" id="closeImageViewerBtn" aria-label="閉じる">&times;</button>
+      <button type="button" class="image-viewer-nav is-prev" id="imageViewerPrevBtn" aria-label="前の画像" hidden>&#8249;</button>
+      <img id="imageViewerImg" src="" alt="拡大画像">
+      <button type="button" class="image-viewer-nav is-next" id="imageViewerNextBtn" aria-label="次の画像" hidden>&#8250;</button>
+      <div class="image-viewer-counter" id="imageViewerCounter" hidden></div>
+    </div>
+  </div>
+
+  <script src="firebase-config.js"></script>
+  <script type="module" src="firebase-bootstrap.js"></script>
+</body>
+</html>

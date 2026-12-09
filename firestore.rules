@@ -1,0 +1,82 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() {
+      return request.auth != null;
+    }
+
+    function isRoomMember(roomId) {
+      return signedIn() && exists(
+        /databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)
+      );
+    }
+
+    // Private account data. A signed-in user can only access their own profile.
+    match /users/{uid} {
+      allow read, create, update: if signedIn() && request.auth.uid == uid;
+      allow delete: if false;
+
+      match /roomMemberships/{roomId} {
+        allow read: if signedIn() && (request.auth.uid == uid || isRoomMember(roomId));
+        allow create: if signedIn() && (request.auth.uid == uid || isRoomMember(roomId));
+        allow update, delete: if signedIn() && request.auth.uid == uid;
+      }
+    }
+
+    // Public profile directory: only the owner can write; signed-in users can look up an ID.
+    match /publicUsers/{publicId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create, update: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow delete: if false;
+    }
+
+    // A talkId is a lookup key. Only the creator can register it.
+    match /roomTalkIds/{talkId} {
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update, delete: if false;
+    }
+
+    match /rooms/{roomId} {
+      // A user may retrieve room metadata after entering a shared talkId, but cannot list rooms.
+      allow get: if signedIn();
+      allow list: if false;
+      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow update: if isRoomMember(roomId)
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
+          'memberCount', 'commentCount', 'lastActivityAtMs', 'name', 'bgImage', 'updatedAtMs'
+        ]);
+      allow delete: if false;
+
+      match /members/{memberUid} {
+        allow get: if signedIn() && (request.auth.uid == memberUid || isRoomMember(roomId));
+        allow list: if isRoomMember(roomId);
+        allow create: if signedIn()
+          && request.resource.data.uid == memberUid
+          && (request.auth.uid == memberUid || isRoomMember(roomId));
+        allow update: if signedIn() && request.auth.uid == memberUid
+          && request.resource.data.uid == memberUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'name', 'color', 'image']);
+        allow delete: if false;
+      }
+
+      match /messages/{messageId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId)
+          && request.resource.data.senderUid == request.auth.uid;
+        allow update: if isRoomMember(roomId)
+          && request.resource.data.senderUid == resource.data.senderUid
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'poll', 'readBy']);
+        allow delete: if isRoomMember(roomId)
+          && resource.data.senderUid == request.auth.uid;
+      }
+
+      match /alarms/{alarmId} {
+        allow read, create, delete: if isRoomMember(roomId);
+        allow update: if isRoomMember(roomId);
+      }
+    }
+  }
+}
