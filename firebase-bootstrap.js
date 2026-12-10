@@ -30,10 +30,16 @@ const firebaseConfig = window.SOUNDWICH_FIREBASE_CONFIG || {};
 const cloudinaryConfig = window.SOUNDWICH_CLOUDINARY_CONFIG || {};
 const gate = document.createElement("section");
 gate.className = "soundwich-auth-gate";
+gate.style.display = "none";
 gate.innerHTML = `
   <div class="soundwich-auth-card">
-    <div class="soundwich-auth-logo" aria-hidden="true">◢</div>
-    <h1>soundwich</h1>
+    <div class="soundwich-auth-brand" role="img" aria-label="soundwith">
+      <div class="soundwich-auth-mark" aria-hidden="true">
+        <span class="soundwich-auth-tri soundwich-auth-tri--back"></span>
+        <span class="soundwich-auth-tri soundwich-auth-tri--front"></span>
+      </div>
+      <span class="soundwich-auth-brand-name">soundwith</span>
+    </div>
     <p class="soundwich-auth-copy">Googleアカウントでログインして、トークルームを利用できます。</p>
     <button type="button" class="soundwich-google-button" id="soundwichGoogleSignIn">
       <span class="soundwich-google-mark" aria-hidden="true">G</span>
@@ -45,14 +51,19 @@ document.body.appendChild(gate);
 
 const style = document.createElement("style");
 style.textContent = `
-.soundwich-auth-gate{position:fixed;inset:0;z-index:100000;display:grid;place-items:center;padding:24px;background:rgba(15,23,42,.62);backdrop-filter:blur(12px);font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
-.soundwich-auth-card{width:min(100%,390px);padding:32px 26px;border:1px solid #e2e8f0;border-radius:20px;background:#fff;box-shadow:0 24px 80px rgba(15,23,42,.25);text-align:center;color:#0f172a}
-.soundwich-auth-logo{width:48px;height:48px;margin:0 auto 12px;display:grid;place-items:center;border-radius:14px;background:#eff6ff;color:#2563eb;font-size:32px;font-weight:800}
-.soundwich-auth-card h1{margin:0;font-size:26px;letter-spacing:.02em}
-.soundwich-auth-copy{margin:12px 0 22px;color:#64748b;font-size:14px;line-height:1.7}
-.soundwich-google-button{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:13px 16px;border:1px solid #cbd5e1;border-radius:10px;background:#fff;color:#1e293b;font-size:15px;font-weight:700;cursor:pointer}
-.soundwich-google-button:hover{background:#f8fafc}.soundwich-google-button:disabled{opacity:.55;cursor:wait}
+.soundwich-auth-gate{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:24px;background:#f8f7f4;font-family:system-ui,-apple-system,"Segoe UI",sans-serif}
+.soundwich-auth-card{width:min(100%,390px);padding:34px 26px;border:1px solid #e8e3da;border-radius:22px;background:#fff;box-shadow:0 18px 54px rgba(28,25,23,.10);text-align:center;color:#1c1917}
+.soundwich-auth-brand{display:inline-flex;align-items:center;justify-content:center;gap:14px;margin:0 auto 18px;color:#1c1917;font-family:"Helvetica Neue",Arial,sans-serif}
+.soundwich-auth-mark{position:relative;width:56px;height:56px;flex-shrink:0}
+.soundwich-auth-tri{position:absolute;width:78%;height:78%;clip-path:polygon(100% 0,100% 100%,0 100%);background:#1c1917}
+.soundwich-auth-tri--back{top:4%;left:4%;opacity:.45}
+.soundwich-auth-tri--front{top:18%;left:18%;opacity:.92}
+.soundwich-auth-brand-name{font-size:30px;font-weight:700;letter-spacing:.04em;line-height:1;color:#1c1917}
+.soundwich-auth-copy{margin:12px 0 22px;color:#6b6259;font-size:14px;line-height:1.7}
+.soundwich-google-button{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:13px 16px;border:1px solid #d6d0c7;border-radius:10px;background:#fff;color:#29231e;font-size:15px;font-weight:700;cursor:pointer}
+.soundwich-google-button:hover{background:#faf8f5}.soundwich-google-button:disabled{opacity:.55;cursor:wait}
 .soundwich-google-mark{font-size:20px;font-weight:800;color:#4285f4}.soundwich-auth-status{min-height:22px;margin:14px 0 0;color:#b91c1c;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:480px){.soundwich-auth-card{padding:28px 22px}.soundwich-auth-brand-name{font-size:26px}.soundwich-auth-mark{width:50px;height:50px}}
 `;
 document.head.appendChild(style);
 
@@ -97,7 +108,9 @@ function makeBackend(db, auth, user, profile) {
   const userRef = doc(db, "users", uid);
   const publicUserRef = doc(db, "publicUsers", publicId);
   const watchers = new Map();
+  const roomReadiness = new Map();
   let membershipUnsubscribe = null;
+  let membershipLoaded = false;
   let syncCallback = null;
   const roomCache = new Map();
   const messagesCache = new Map();
@@ -143,6 +156,21 @@ function makeBackend(db, auth, user, profile) {
     return value || "";
   }
 
+  function isInitialSyncReady() {
+    if (!membershipLoaded) return false;
+    for (const flags of roomReadiness.values()) {
+      if (!flags.room || !flags.ownMember || !flags.members || !flags.messages || !flags.alarms) return false;
+    }
+    return true;
+  }
+
+  function markRoomReady(roomId, key) {
+    const flags = roomReadiness.get(roomId);
+    if (!flags) return;
+    flags[key] = true;
+    publish();
+  }
+
   function publish() {
     if (!syncCallback) return;
     const rooms = Array.from(roomCache.values()).sort((a, b) => (b.joinedAtMs || b.createdAtMs || 0) - (a.joinedAtMs || a.createdAtMs || 0));
@@ -150,13 +178,14 @@ function makeBackend(db, auth, user, profile) {
     const alarmsByRoom = {};
     for (const [id, list] of messagesCache.entries()) messagesByRoom[id] = list;
     for (const [id, list] of alarmsCache.entries()) alarmsByRoom[id] = list;
-    syncCallback({ rooms, messagesByRoom, alarmsByRoom });
+    syncCallback({ rooms, messagesByRoom, alarmsByRoom, ready: isInitialSyncReady() });
   }
 
   function stopRoomWatcher(roomId) {
     const stop = watchers.get(roomId);
     if (stop) stop.forEach((fn) => fn());
     watchers.delete(roomId);
+    roomReadiness.delete(roomId);
     roomCache.delete(roomId);
     messagesCache.delete(roomId);
     alarmsCache.delete(roomId);
@@ -169,6 +198,7 @@ function makeBackend(db, auth, user, profile) {
     let members = [];
     const roomDocument = roomRef(roomId);
     const stops = [];
+    roomReadiness.set(roomId, { room: false, ownMember: false, members: false, messages: false, alarms: false });
 
     stops.push(onSnapshot(roomDocument, (snap) => {
       if (!snap.exists()) {
@@ -178,12 +208,14 @@ function makeBackend(db, auth, user, profile) {
       }
       roomData = snap.data();
       updateRoomCache();
-    }, (error) => console.error("room snapshot:", error)));
+      markRoomReady(roomId, "room");
+    }, (error) => { console.error("room snapshot:", error); markRoomReady(roomId, "room"); }));
 
     stops.push(onSnapshot(memberRef(roomId), (snap) => {
       membershipData = snap.exists() ? snap.data() : { pinned: false };
       updateRoomCache();
-    }, (error) => console.error("membership snapshot:", error)));
+      markRoomReady(roomId, "ownMember");
+    }, (error) => { console.error("membership snapshot:", error); markRoomReady(roomId, "ownMember"); }));
 
     stops.push(onSnapshot(collection(db, "rooms", roomId, "members"), (snap) => {
       members = snap.docs.map((item) => {
@@ -192,12 +224,14 @@ function makeBackend(db, auth, user, profile) {
           id: m.publicId || item.id,
           uid: m.uid || item.id,
           name: m.name || "ユーザー",
+          bio: m.bio || "",
           color: m.color || "#4285f4",
           image: m.image || ""
         };
       });
       updateRoomCache();
-    }, (error) => console.error("members snapshot:", error)));
+      markRoomReady(roomId, "members");
+    }, (error) => { console.error("members snapshot:", error); markRoomReady(roomId, "members"); }));
 
     const messageQuery = query(messagesRef(roomId), orderBy("createdAtMs", "asc"), limitToLast(200));
     stops.push(onSnapshot(messageQuery, (snap) => {
@@ -222,14 +256,16 @@ function makeBackend(db, auth, user, profile) {
         };
       });
       messagesCache.set(roomId, list);
+      markRoomReady(roomId, "messages");
       publish();
-    }, (error) => console.error("messages snapshot:", error)));
+    }, (error) => { console.error("messages snapshot:", error); markRoomReady(roomId, "messages"); }));
 
     const alarmQuery = query(alarmsRef(roomId), orderBy("targetTimeMs", "asc"));
     stops.push(onSnapshot(alarmQuery, (snap) => {
       alarmsCache.set(roomId, snap.docs.map((item) => ({ id: item.id, ...item.data() })));
+      markRoomReady(roomId, "alarms");
       publish();
-    }, (error) => console.error("alarms snapshot:", error)));
+    }, (error) => { console.error("alarms snapshot:", error); markRoomReady(roomId, "alarms"); }));
 
     function updateRoomCache() {
       if (!roomData || !roomData.name) return;
@@ -255,7 +291,9 @@ function makeBackend(db, auth, user, profile) {
   function startSync(callback) {
     syncCallback = callback;
     if (membershipUnsubscribe) membershipUnsubscribe();
+    membershipLoaded = false;
     membershipUnsubscribe = onSnapshot(userRoomMemberships(), (snapshot) => {
+      membershipLoaded = true;
       const activeIds = new Set(snapshot.docs.map((item) => item.id));
       for (const roomId of Array.from(watchers.keys())) {
         if (!activeIds.has(roomId)) stopRoomWatcher(roomId);
@@ -267,7 +305,10 @@ function makeBackend(db, auth, user, profile) {
       publish();
     }, (error) => {
       console.error("room memberships snapshot:", error);
+      membershipLoaded = true;
+      window.SoundwichLoader?.hide();
       setStatus(`ルーム一覧を取得できませんでした: ${error.message}`);
+      publish();
     });
     return () => {
       if (membershipUnsubscribe) membershipUnsubscribe();
@@ -303,6 +344,7 @@ function makeBackend(db, auth, user, profile) {
         uid,
         publicId,
         name: profile.name,
+        bio: profile.bio || "",
         color: profile.avatarColor,
         image: profile.avatarImage || "",
         pinned: false,
@@ -348,6 +390,7 @@ function makeBackend(db, auth, user, profile) {
         uid,
         publicId,
         name: profile.name,
+        bio: profile.bio || "",
         color: profile.avatarColor,
         image: profile.avatarImage || "",
         pinned: false,
@@ -385,6 +428,7 @@ function makeBackend(db, auth, user, profile) {
       uid: data.uid,
       id: data.publicId || targetPublicId,
       name: data.name || "ユーザー",
+      bio: data.bio || "",
       color: data.avatarColor || "#4285f4",
       image: data.avatarImage || ""
     };
@@ -407,6 +451,7 @@ function makeBackend(db, auth, user, profile) {
         uid: target.uid,
         publicId: target.id,
         name: target.name,
+        bio: target.bio || "",
         color: target.color,
         image: target.image,
         pinned: false,
@@ -531,6 +576,7 @@ function makeBackend(db, auth, user, profile) {
       uid,
       publicId,
       name: updated.name,
+      bio: updated.bio,
       avatarColor: updated.avatarColor,
       avatarImage: updated.avatarImage,
       updatedAtMs: updated.updatedAtMs
@@ -543,6 +589,7 @@ function makeBackend(db, auth, user, profile) {
     memberships.docs.forEach((membership) => {
       batch.update(memberRef(membership.id), {
         name: updated.name,
+        bio: updated.bio,
         color: updated.avatarColor,
         image: updated.avatarImage
       });
@@ -580,6 +627,7 @@ function makeBackend(db, auth, user, profile) {
     joinRoomByTalkId,
     setRoomPinned,
     findPublicUserById,
+    getPublicProfileById: findPublicUserById,
     inviteUser,
     saveMessage,
     toggleLike,
@@ -615,6 +663,7 @@ async function ensureUserProfile(db, user) {
     uid: user.uid,
     publicId,
     name: profile.name,
+    bio: profile.bio,
     avatarColor: profile.avatarColor,
     avatarImage: profile.avatarImage,
     updatedAtMs: Date.now()
@@ -628,24 +677,34 @@ function loadAppScript() {
   const script = document.createElement("script");
   script.src = "app.js";
   script.async = false;
-  script.onerror = () => setStatus("app.jsを読み込めませんでした。GitHubにファイルが配置されているか確認してください。");
+  script.onerror = () => {
+    window.SoundwichLoader?.hide();
+    gate.style.display = "grid";
+    setStatus("app.jsを読み込めませんでした。GitHubにファイルが配置されているか確認してください。");
+    appScriptLoaded = false;
+  };
   document.body.appendChild(script);
 }
 
 loginButton.addEventListener("click", async () => {
   if (!window.__soundwichAuth) return;
   loginButton.disabled = true;
+  window.SoundwichLoader?.show();
   setStatus("Googleログインを開いています…", false);
   try {
     await signInWithPopup(window.__soundwichAuth, new GoogleAuthProvider());
   } catch (error) {
     console.error(error);
+    window.SoundwichLoader?.hide();
+    gate.style.display = "grid";
     setStatus(`ログインできませんでした: ${error.message}`);
     loginButton.disabled = false;
   }
 });
 
 if (!configIsReady()) {
+  window.SoundwichLoader?.hide();
+  gate.style.display = "grid";
   loginButton.disabled = true;
   setStatus("firebase-config.js のFirebase設定値を入力してからページを再読み込みしてください。");
 } else {
@@ -656,6 +715,7 @@ if (!configIsReady()) {
     window.__soundwichAuth = auth;
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        window.SoundwichLoader?.hide();
         gate.style.display = "grid";
         loginButton.disabled = false;
         setStatus("ログインしてください。", false);
@@ -664,7 +724,8 @@ if (!configIsReady()) {
       }
       if (currentAuthUser === user.uid && backend) return;
       currentAuthUser = user.uid;
-      gate.style.display = "grid";
+      window.SoundwichLoader?.show();
+      gate.style.display = "none";
       loginButton.disabled = true;
       setStatus("ユーザー情報を読み込んでいます…", false);
       try {
@@ -676,12 +737,22 @@ if (!configIsReady()) {
         loadAppScript();
       } catch (error) {
         console.error(error);
+        window.SoundwichLoader?.hide();
+        gate.style.display = "grid";
         setStatus(`初期化に失敗しました: ${error.message}`);
         loginButton.disabled = false;
       }
+    }, (error) => {
+      console.error("Auth state error:", error);
+      window.SoundwichLoader?.hide();
+      gate.style.display = "grid";
+      loginButton.disabled = false;
+      setStatus(`認証状態を確認できませんでした: ${error.message}`);
     });
   } catch (error) {
     console.error(error);
+    window.SoundwichLoader?.hide();
+    gate.style.display = "grid";
     loginButton.disabled = true;
     setStatus(`Firebaseの初期化に失敗しました: ${error.message}`);
   }

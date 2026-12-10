@@ -27,8 +27,8 @@
     </filter>
   </svg>
 
-  <!-- 後々のDB読み込み時に使用するロード画面（初期状態は非表示） -->
-  <div class="app-loader" id="appLoader" role="status" aria-label="Loading" hidden>
+  <!-- Firebase認証・初期データ読み込み中に表示するローディング画面 -->
+  <div class="app-loader" id="appLoader" role="status" aria-label="Loading">
     <div class="app-loader-wrap">
       <div class="app-loader-logo" aria-hidden="true">
         <span class="app-loader-tri app-loader-tri--back"></span>
@@ -47,12 +47,12 @@
           <span class="profile-name" id="headerProfileName">あんみつ</span>
         </button>
 
-        <div class="brand-logo" role="img" aria-label="soundwich">
+        <div class="brand-logo" role="img" aria-label="soundwith">
           <div class="sandwich-logo" aria-hidden="true">
             <span class="tri tri--back"></span>
             <span class="tri tri--front"></span>
           </div>
-          <span class="brand-name">soundwich</span>
+          <span class="brand-name">soundwith</span>
         </div>
 
         <div class="header-right">
@@ -194,61 +194,74 @@
             <form id="roomForm" class="inline-panel-stack">
               <input type="hidden" id="editingRoomId">
 
-              <div class="room-card room-card-preview" id="roomCardPreview">
-                <div class="room-card-overlay"></div>
-                <div class="room-card-content">
-                  <div class="room-card-name" id="previewRoomName">新しいルーム</div>
-                  <div class="room-card-stats">
-                    <span class="stat-item room-id-preview" id="previewTalkId">ID: sw-0000</span>
+              <section class="room-name-step" id="roomNameStep">
+                <label class="field">
+                  <span class="field-label">ルーム名</span>
+                  <input type="text" id="roomNameInput" class="field-input" maxlength="24" placeholder="例: ゼミ連絡、友だち" autocomplete="off" required>
+                </label>
+                <div class="room-name-next-wrap">
+                  <button type="button" class="btn btn-primary room-name-next-btn" id="roomNameNextBtn" hidden disabled>次へ</button>
+                </div>
+              </section>
+
+              <section class="room-options-step" id="roomOptionsStep">
+                <div class="room-options-heading">
+                  <div class="room-options-name" id="roomStepNameLabel">新しいルーム</div>
+                  <button type="button" class="btn btn-ghost btn-sm" id="roomStepBackBtn">名前を変更</button>
+                </div>
+
+                <div class="room-card room-card-preview" id="roomCardPreview">
+                  <div class="room-card-overlay"></div>
+                  <div class="room-card-content">
+                    <div class="room-card-name" id="previewRoomName">新しいルーム</div>
+                    <div class="room-card-stats">
+                      <span class="stat-item room-id-preview" id="previewTalkId">ID: sw-0000</span>
+                    </div>
                   </div>
                 </div>
-              </div>
 
-              <label class="field">
-                <span class="field-label">ルーム名</span>
-                <input type="text" id="roomNameInput" class="field-input" maxlength="24" placeholder="例: ゼミ連絡、八木" required>
-              </label>
-
-              <div class="field">
-                <span class="field-label">トークID</span>
-                <div class="inline-id-row">
-                  <code class="mono-id" id="roomTalkIdDisplay">sw-0000</code>
-                  <button type="button" class="icon-btn panel-svg-btn" id="regenRoomIdBtn" title="トークIDを再生成" aria-label="トークIDを再生成">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <polyline points="23 4 23 10 17 10"></polyline>
-                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
-                    </svg>
-                  </button>
-                  <button type="button" class="icon-btn panel-svg-btn" id="copyRoomIdBtn" data-icon-btn="true" title="トークIDをコピー" aria-label="トークIDをコピー">
-                    <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
-                      <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
-                    </svg>
-                  </button>
+                <div class="field room-talk-id-field">
+                  <span class="field-label">トークID</span>
+                  <div class="inline-id-row">
+                    <code class="mono-id" id="roomTalkIdDisplay">sw-0000</code>
+                    <button type="button" class="icon-btn panel-svg-btn" id="regenRoomIdBtn" title="トークIDを再生成" aria-label="トークIDを再生成">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10"></polyline>
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"></path>
+                      </svg>
+                    </button>
+                    <button type="button" class="icon-btn panel-svg-btn" id="copyRoomIdBtn" data-icon-btn="true" title="トークIDをコピー" aria-label="トークIDをコピー">
+                      <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                        <rect x="9" y="9" width="13" height="13" rx="2" ry="2"></rect>
+                        <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"></path>
+                      </svg>
+                    </button>
+                  </div>
                 </div>
-              </div>
 
-              <div class="field">
-                <div class="field-label-row">
-                  <span class="field-label">背景（グラデーション・単色）</span>
-                  <label class="icon-btn panel-svg-btn upload-icon-label" title="画像を選ぶ" aria-label="画像を選ぶ">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                      <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                      <polyline points="21 15 16 10 5 21"></polyline>
-                    </svg>
-                    <input type="file" id="roomBgFileInput" accept="image/*" hidden>
-                  </label>
-                </div>
-                <div class="bg-preset-grid" id="bgPresetGrid">
-                  <!-- JSで明度のみ変化の上下グラデーション・単色を描画 -->
-                </div>
-              </div>
+                <details class="room-bg-details">
+                  <summary>ルームの背景を変更（任意）</summary>
+                  <div class="field room-bg-field">
+                    <div class="field-label-row">
+                      <span class="field-label">背景（グラデーション・単色・画像）</span>
+                      <label class="icon-btn panel-svg-btn upload-icon-label" title="画像を選ぶ" aria-label="画像を選ぶ">
+                        <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                          <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                          <polyline points="21 15 16 10 5 21"></polyline>
+                        </svg>
+                        <input type="file" id="roomBgFileInput" accept="image/*" hidden>
+                      </label>
+                    </div>
+                    <div class="bg-preset-grid" id="bgPresetGrid"></div>
+                  </div>
+                </details>
 
-              <div class="inline-actions-end">
-                <button type="button" class="btn btn-ghost" id="cancelRoomFormBtn">キャンセル</button>
-                <button type="submit" class="btn btn-primary" id="roomSubmitBtn">作成</button>
-              </div>
+                <div class="inline-actions-end room-form-actions">
+                  <button type="button" class="btn btn-ghost" id="cancelRoomFormBtn">キャンセル</button>
+                  <button type="submit" class="btn btn-primary" id="roomSubmitBtn">作成</button>
+                </div>
+              </section>
             </form>
 
             <form id="joinRoomForm" class="inline-panel-stack" hidden>
@@ -515,6 +528,25 @@
     </div>
   </div>
 
+  <!-- チャット参加者の公開プロフィール -->
+  <div class="user-profile-backdrop" id="userProfileModal" hidden>
+    <section class="user-profile-card" role="dialog" aria-modal="true" aria-labelledby="userProfileModalTitle">
+      <button type="button" class="user-profile-close" id="closeUserProfileModal" aria-label="閉じる">×</button>
+      <div class="user-profile-avatar avatar avatar-lg" id="userProfileAvatar"></div>
+      <h2 id="userProfileModalTitle">この人について</h2>
+      <div class="user-profile-name" id="userProfileName">ユーザー</div>
+      <p class="user-profile-bio" id="userProfileBio">自己紹介はまだありません。</p>
+      <div class="user-profile-id-row">
+        <div class="user-profile-id-text">
+          <span>ユーザーID</span>
+          <code id="userProfileId">---</code>
+        </div>
+        <button type="button" class="btn btn-secondary btn-sm" id="copyUserProfileIdBtn">コピー</button>
+      </div>
+      <p class="user-profile-status" id="userProfileStatus" role="status"></p>
+    </section>
+  </div>
+
   <!-- 画像拡大表示（写真プレビュー用のみオーバーレイ） -->
   <div class="modal-backdrop" id="imageViewerModal" hidden>
     <div class="image-viewer-box">
@@ -526,6 +558,16 @@
     </div>
   </div>
 
+  <script>
+    (() => {
+      const loader = document.getElementById("appLoader");
+      window.SoundwichLoader = {
+        show() { if (loader) loader.hidden = false; },
+        hide() { if (loader) loader.hidden = true; }
+      };
+      window.SoundwichLoader.show();
+    })();
+  </script>
   <script src="firebase-config.js"></script>
   <script type="module" src="firebase-bootstrap.js"></script>
 </body>

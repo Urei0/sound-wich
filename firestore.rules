@@ -58,7 +58,7 @@ service cloud.firestore {
           && (request.auth.uid == memberUid || isRoomMember(roomId));
         allow update: if signedIn() && request.auth.uid == memberUid
           && request.resource.data.uid == memberUid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'name', 'color', 'image']);
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'name', 'bio', 'color', 'image']);
         allow delete: if false;
       }
 

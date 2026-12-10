@@ -532,6 +532,11 @@
   const previewRoomName = document.getElementById("previewRoomName");
   const previewTalkId = document.getElementById("previewTalkId");
   const roomNameInput = document.getElementById("roomNameInput");
+  const roomNameStep = document.getElementById("roomNameStep");
+  const roomNameNextBtn = document.getElementById("roomNameNextBtn");
+  const roomOptionsStep = document.getElementById("roomOptionsStep");
+  const roomStepNameLabel = document.getElementById("roomStepNameLabel");
+  const roomStepBackBtn = document.getElementById("roomStepBackBtn");
   const roomTalkIdDisplay = document.getElementById("roomTalkIdDisplay");
   const regenRoomIdBtn = document.getElementById("regenRoomIdBtn");
   const copyRoomIdBtn = document.getElementById("copyRoomIdBtn");
@@ -651,6 +656,14 @@
   const imageViewerPrevBtn = document.getElementById("imageViewerPrevBtn");
   const imageViewerNextBtn = document.getElementById("imageViewerNextBtn");
   const imageViewerCounter = document.getElementById("imageViewerCounter");
+  const userProfileModal = document.getElementById("userProfileModal");
+  const closeUserProfileModalBtn = document.getElementById("closeUserProfileModal");
+  const userProfileAvatar = document.getElementById("userProfileAvatar");
+  const userProfileName = document.getElementById("userProfileName");
+  const userProfileBio = document.getElementById("userProfileBio");
+  const userProfileId = document.getElementById("userProfileId");
+  const copyUserProfileIdBtn = document.getElementById("copyUserProfileIdBtn");
+  const userProfileStatus = document.getElementById("userProfileStatus");
 
   function isMobileLayoutActive() {
     const mode = state.deviceMode || "auto";
@@ -843,25 +856,27 @@
 
   function resolveMessageSenderProfile(msg, senderName, room) {
     const fallbackName = String(senderName || msg.senderName || msg.sender || "ユーザー").trim() || "ユーザー";
+    if (room && Array.isArray(room.members) && msg && msg.senderId) {
+      const member = room.members.find((m) => m && m.id === msg.senderId);
+      if (member) {
+        return {
+          name: member.name || fallbackName,
+          bio: member.bio || "",
+          id: member.id,
+          color: member.color || msg.senderColor || AVATAR_COLORS[0],
+          image: member.image || msg.senderAvatar || ""
+        };
+      }
+    }
     if (msg && msg.senderId && SAMPLE_USERS[msg.senderId]) {
       const u = SAMPLE_USERS[msg.senderId];
       return {
         name: fallbackName,
+        id: msg.senderId,
+        bio: "",
         color: msg.senderColor || u.color,
         image: msg.senderAvatar || u.image || ""
       };
-    }
-    if (room && Array.isArray(room.members)) {
-      const member = room.members.find(
-        (m) => m && ((msg.senderId && m.id === msg.senderId) || m.name === fallbackName)
-      );
-      if (member) {
-        return {
-          name: fallbackName,
-          color: msg.senderColor || member.color || AVATAR_COLORS[0],
-          image: msg.senderAvatar || member.image || ""
-        };
-      }
     }
     const sampleByName =
       Object.values(SAMPLE_USERS).find((u) => u.name === fallbackName) ||
@@ -869,6 +884,8 @@
     if (sampleByName) {
       return {
         name: fallbackName,
+        id: msg?.senderId || "",
+        bio: "",
         color: msg.senderColor || sampleByName.color,
         image: msg.senderAvatar || sampleByName.image || ""
       };
@@ -876,6 +893,8 @@
     const hash = Array.from(fallbackName).reduce((sum, ch) => sum + ch.charCodeAt(0), 0);
     return {
       name: fallbackName,
+      id: msg?.senderId || "",
+      bio: "",
       color: (msg && msg.senderColor) || AVATAR_COLORS[hash % AVATAR_COLORS.length],
       image: (msg && msg.senderAvatar) || ""
     };
@@ -1525,6 +1544,60 @@
     }
   }
 
+  function closeUserProfileDialog() {
+    if (userProfileModal) userProfileModal.hidden = true;
+  }
+
+  async function openUserProfileDialog(publicId, fallbackProfile = {}) {
+    if (!userProfileModal) return;
+    const id = String(publicId || fallbackProfile.id || "").trim();
+    userProfileName.textContent = fallbackProfile.name || "ユーザー";
+    userProfileBio.textContent = fallbackProfile.bio || "自己紹介はまだありません。";
+    userProfileId.textContent = id || "取得できません";
+    userProfileStatus.textContent = "プロフィールを読み込んでいます…";
+    renderAvatarElement(userProfileAvatar, {
+      name: fallbackProfile.name || "ユーザー",
+      color: fallbackProfile.color || AVATAR_COLORS[0],
+      image: fallbackProfile.image || ""
+    });
+    userProfileModal.hidden = false;
+
+    if (!id) {
+      userProfileStatus.textContent = "このユーザーの公開IDを取得できませんでした。";
+      return;
+    }
+    if (id === CURRENT_USER_ID) {
+      userProfileStatus.textContent = "あなたのプロフィールです。";
+      userProfileName.textContent = state.profile.name || fallbackProfile.name || "ユーザー";
+      userProfileBio.textContent = state.profile.bio || "自己紹介はまだありません。";
+      renderAvatarElement(userProfileAvatar, {
+        name: state.profile.name,
+        color: state.profile.avatarColor,
+        image: state.profile.avatarImage
+      });
+      return;
+    }
+    try {
+      const profile = await BACKEND.getPublicProfileById(id);
+      if (!profile) {
+        userProfileStatus.textContent = "公開プロフィールが見つかりませんでした。";
+        return;
+      }
+      userProfileName.textContent = profile.name || fallbackProfile.name || "ユーザー";
+      userProfileBio.textContent = profile.bio || "自己紹介はまだありません。";
+      userProfileId.textContent = profile.id || id;
+      renderAvatarElement(userProfileAvatar, {
+        name: profile.name,
+        color: profile.color,
+        image: profile.image
+      });
+      userProfileStatus.textContent = "";
+    } catch (error) {
+      console.error("公開プロフィール取得:", error);
+      userProfileStatus.textContent = "プロフィールを取得できませんでした。通信状態を確認してください。";
+    }
+  }
+
   function renderDeviceMode() {
     // 表示は常に自動判定。CSSの @media と幅判定に合わせる。
     state.deviceMode = "auto";
@@ -1852,7 +1925,9 @@
       if (!hasMessageContent(msg)) return;
 
       const isMe = msg.senderId ? msg.senderId === CURRENT_USER_ID : Boolean(msg.isMe);
-      const senderName = msg.senderName || msg.sender || "ユーザー";
+      const originalSenderName = msg.senderName || msg.sender || "ユーザー";
+      const senderProfile = resolveMessageSenderProfile(msg, originalSenderName, room);
+      const senderName = senderProfile.name || originalSenderName;
       const msgTime = msg.createdAt || msg.time || "";
       const msgImages = getMessageImages(msg);
       const msgType = msg.type || (msg.poll ? "poll" : msgImages.length > 0 ? "image" : "text");
@@ -1866,11 +1941,14 @@
         const otherLayout = document.createElement("div");
         otherLayout.className = "message-other-layout";
 
-        const senderAvatar = document.createElement("div");
-        senderAvatar.className = "avatar message-sender-avatar";
-        senderAvatar.title = senderName;
-        senderAvatar.setAttribute("aria-hidden", "true");
-        renderAvatarElement(senderAvatar, resolveMessageSenderProfile(msg, senderName, room));
+        const senderAvatar = document.createElement("button");
+        senderAvatar.type = "button";
+        senderAvatar.className = "avatar message-sender-avatar is-profile-trigger";
+        senderAvatar.title = `${senderName}のプロフィールを表示`;
+        senderAvatar.setAttribute("aria-label", `${senderName}のプロフィールを表示`);
+        senderAvatar.setAttribute("aria-haspopup", "dialog");
+        senderAvatar.dataset.publicUserId = msg.senderId || "";
+        renderAvatarElement(senderAvatar, senderProfile);
 
         const bodyCol = document.createElement("div");
         bodyCol.className = "message-body-col";
@@ -1906,7 +1984,8 @@
         quote.title = "元のメッセージへ移動";
         const qSender = document.createElement("span");
         qSender.className = "reply-quote-sender";
-        qSender.textContent = msg.replyTo.sender;
+        const replyMember = room.members?.find((member) => member.id === msg.replyTo.senderId);
+        qSender.textContent = replyMember?.name || msg.replyTo.sender;
         const qText = document.createElement("span");
         qText.className = "reply-quote-text";
         qText.textContent = msg.replyTo.preview;
@@ -2336,7 +2415,10 @@
       replyBarEl.hidden = true;
       return;
     }
-    replyBarSenderEl.textContent = `${replyTarget.sender} への返信`;
+    const activeRoom = state.rooms.find((room) => room.id === state.selectedRoomId);
+    const currentMember = activeRoom?.members?.find((member) => member.id === replyTarget.senderId);
+    const currentSenderName = currentMember?.name || replyTarget.sender;
+    replyBarSenderEl.textContent = `${currentSenderName} への返信`;
     replyBarTextEl.textContent = replyTarget.preview;
     replyBarEl.hidden = false;
   }
@@ -2385,7 +2467,9 @@
 
   function setReplyTarget(msg) {
     if (!hasMessageContent(msg)) return;
-    const sender = msg.senderName || msg.sender || "ユーザー";
+    const activeRoom = state.rooms.find((room) => room.id === state.selectedRoomId);
+    const senderProfile = resolveMessageSenderProfile(msg, msg.senderName || msg.sender || "ユーザー", activeRoom);
+    const sender = senderProfile.name || msg.senderName || msg.sender || "ユーザー";
     const imgCount = getMessageImages(msg).length;
     const preview = msg.poll
       ? `投票: ${msg.poll.question}`
@@ -2397,6 +2481,7 @@
     replyTarget = {
       id: msg.id,
       sender,
+      senderId: msg.senderId || "",
       preview
     };
     renderReplyBar();
@@ -2940,10 +3025,45 @@
     roomTalkIdDisplay.textContent = draftTalkId;
   }
 
+  function setRoomWizardStep(step) {
+    const useWizard = roomForm.classList.contains("is-room-wizard");
+    if (!useWizard) {
+      roomOptionsStep.hidden = false;
+      roomNameNextBtn.hidden = true;
+      return;
+    }
+    const showOptions = step === "options";
+    roomForm.classList.toggle("is-room-wizard-name", !showOptions);
+    roomForm.classList.toggle("is-room-wizard-options", showOptions);
+    roomNameStep.hidden = showOptions;
+    roomOptionsStep.hidden = !showOptions;
+    if (showOptions) {
+      roomStepNameLabel.textContent = roomNameInput.value.trim() || "新しいルーム";
+      requestAnimationFrame(() => sidebarRoomPanel.scrollTo({ top: 0, behavior: "smooth" }));
+    } else {
+      roomNameNextBtn.hidden = !roomNameInput.value.trim();
+      roomNameNextBtn.disabled = !roomNameInput.value.trim();
+    }
+  }
+
+  function updateRoomNameStep() {
+    updateRoomPreview();
+    const name = roomNameInput.value.trim();
+    roomStepNameLabel.textContent = name || "新しいルーム";
+    const wizardEnabled = roomForm.classList.contains("is-room-wizard");
+    const optionsVisible = !roomOptionsStep.hidden;
+    roomNameNextBtn.hidden = !wizardEnabled || !name || optionsVisible;
+    roomNameNextBtn.disabled = !name;
+  }
+
   // mode: "create" | "join" | "edit"
   function openSidebarRoomPanel(mode, roomId = null) {
     setAddRoomChooser(false);
     joinRoomError.hidden = true;
+    roomForm.classList.remove("is-room-wizard", "is-room-wizard-name", "is-room-wizard-options");
+    roomNameStep.hidden = false;
+    roomOptionsStep.hidden = false;
+    roomNameNextBtn.hidden = true;
 
     if (mode === "edit" && roomId) {
       const room = state.rooms.find((r) => r.id === roomId);
@@ -2983,10 +3103,20 @@
     roomPeekDismiss.hidden = false;
     sidebarRoomPanel.hidden = false;
 
+    if ((mode === "create" || mode === "edit") && isMobileLayoutActive()) {
+      roomForm.classList.add("is-room-wizard");
+      setRoomWizardStep("name");
+      updateRoomNameStep();
+    }
+
     if (mode === "join") {
       joinTalkIdInput.focus();
     } else {
-      roomNameInput.focus();
+      requestAnimationFrame(() => {
+        roomNameInput.focus({ preventScroll: true });
+        roomNameInput.scrollIntoView({ block: "center", behavior: "smooth" });
+        syncMobileViewportForKeyboard();
+      });
     }
   }
 
@@ -3009,7 +3139,27 @@
     openSidebarRoomPanel("join");
   });
 
-  roomNameInput.addEventListener("input", updateRoomPreview);
+  roomNameInput.addEventListener("input", updateRoomNameStep);
+
+  roomNameNextBtn.addEventListener("click", () => {
+    if (!roomNameInput.value.trim()) return;
+    roomNameInput.blur();
+    setRoomWizardStep("options");
+    syncMobileViewportForKeyboard();
+  });
+
+  roomStepBackBtn.addEventListener("click", () => {
+    setRoomWizardStep("name");
+    requestAnimationFrame(() => roomNameInput.focus({ preventScroll: true }));
+  });
+
+  roomNameInput.addEventListener("focus", () => {
+    if (!isMobileLayoutActive()) return;
+    setTimeout(() => {
+      syncMobileViewportForKeyboard();
+      sidebarRoomPanel.scrollTo({ top: 0, behavior: "smooth" });
+    }, 80);
+  });
 
   regenRoomIdBtn.addEventListener("click", () => {
     draftTalkId = generateTalkId();
@@ -3232,6 +3382,38 @@
     setComposerDrawer(null);
   });
 
+  // チャット内の相手アイコンから公開プロフィールを表示
+  chatMessagesEl.addEventListener("click", (event) => {
+    const avatar = event.target.closest(".message-sender-avatar.is-profile-trigger");
+    if (!avatar) return;
+    const row = avatar.closest(".message-row");
+    const roomId = state.selectedRoomId;
+    const message = (state.messagesByRoom[roomId] || []).find((item) => item.id === row?.dataset.msgId);
+    if (!message) return;
+    const room = state.rooms.find((item) => item.id === roomId);
+    const fallback = resolveMessageSenderProfile(message, message.senderName || message.sender || "ユーザー", room);
+    openUserProfileDialog(message.senderId || avatar.dataset.publicUserId, fallback);
+  });
+
+  chatMessagesEl.addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " ") return;
+    const avatar = event.target.closest(".message-sender-avatar.is-profile-trigger");
+    if (!avatar) return;
+    event.preventDefault();
+    avatar.click();
+  });
+
+  closeUserProfileModalBtn.addEventListener("click", closeUserProfileDialog);
+  userProfileModal.addEventListener("click", (event) => {
+    if (event.target === userProfileModal) closeUserProfileDialog();
+  });
+  copyUserProfileIdBtn.addEventListener("click", () => {
+    const id = userProfileId.textContent.trim();
+    if (id && id !== "---" && id !== "取得できません") {
+      copyTextWithFeedback(id, copyUserProfileIdBtn, "コピー");
+    }
+  });
+
   // イベント登録
   openSettingsBtn.addEventListener("click", () => setTopDrawer("settings"));
   openProfileBtn.addEventListener("click", () => setTopDrawer("profile"));
@@ -3398,6 +3580,10 @@
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
       closeMobileActionMenu();
+      if (userProfileModal && !userProfileModal.hidden) {
+        closeUserProfileDialog();
+        return;
+      }
       if (!imageViewerModal.hidden) {
         imageViewerModal.hidden = true;
       }
@@ -3516,16 +3702,6 @@
 
   setInterval(renderAlarmSection, 30000);
 
-  const appLoaderEl = document.getElementById("appLoader");
-  window.SoundwichLoader = {
-    show() {
-      if (appLoaderEl) appLoaderEl.hidden = false;
-    },
-    hide() {
-      if (appLoaderEl) appLoaderEl.hidden = true;
-    }
-  };
-
   // 初期描画
   applyThemePalette(state.themePalette);
   initColorDots();
@@ -3539,7 +3715,7 @@
   scrollChatToBottom();
 
   // Firestoreのリアルタイム購読。ログインユーザーが参加中のルームだけを同期する。
-  BACKEND.startSync(({ rooms, messagesByRoom, alarmsByRoom }) => {
+  BACKEND.startSync(({ rooms, messagesByRoom, alarmsByRoom, ready }) => {
     const previousRoomId = state.selectedRoomId;
     state.rooms = rooms;
     state.messagesByRoom = messagesByRoom;
@@ -3555,5 +3731,6 @@
         .catch((error) => console.warn("既読保存:", error));
     }
     if (activeChatDrawer === "invite") renderInviteDrawer();
+    if (ready) window.SoundwichLoader?.hide();
   });
 })();
