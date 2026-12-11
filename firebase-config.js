@@ -19,4 +19,4 @@ window.SOUNDWICH_CLOUDINARY_CONFIG = {
 
 // Cloudflare Worker endpoint (after publishing, paste the https://...workers.dev URL here).
 // This is a public endpoint URL, NOT an API key. Never put GEMINI_API_KEY in this file.
-window.SOUNDWICH_GEMINI_WORKER_URL = "";
+window.SOUNDWICH_GEMINI_WORKER_URL = "https://soundwich-gemeni.pages.dev/";
