@@ -1,3 +1,12 @@
+
+
+
+
+
+
+
+
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -524,18 +533,7 @@
             <div class="accordion-inner">
               <form class="pixel-inline-drawer" id="pixelArtForm">
                 <div class="inline-drawer-head">
-                  <div class="inline-drawer-title pixel-drawer-title" aria-label="ドット絵作成">
-                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                      <rect x="3.5" y="3.5" width="5" height="5" rx="1"></rect>
-                      <rect x="10" y="3.5" width="5" height="5" rx="1"></rect>
-                      <rect x="16.5" y="3.5" width="4" height="5" rx="1"></rect>
-                      <rect x="3.5" y="10" width="5" height="5" rx="1"></rect>
-                      <rect x="10" y="10" width="5" height="5" rx="1"></rect>
-                      <rect x="10" y="16.5" width="5" height="4" rx="1"></rect>
-                      <rect x="16.5" y="16.5" width="4" height="4" rx="1"></rect>
-                    </svg>
-                    <span>8×8</span>
-                  </div>
+                  <span class="inline-drawer-title pixel-drawer-title">8×8</span>
                   <button type="button" class="text-close-btn pixel-close-btn" id="closePixelArtDrawerBtn" aria-label="閉じる" title="閉じる">
                     <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                       <path d="m6 6 12 12M18 6 6 18"></path>
@@ -638,15 +636,7 @@
                 </span>
                 <span>ルーレット</span>
               </button>
-              <button type="button" class="composer-menu-item" id="openPixelArtDrawerBtn" role="menuitem" aria-label="ピクセルを作成" title="ピクセルを作成">
-                <span class="composer-menu-icon is-pixel">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <rect x="4" y="4" width="6" height="6"></rect>
-                    <rect x="14" y="4" width="6" height="6"></rect>
-                    <rect x="4" y="14" width="6" height="6"></rect>
-                    <rect x="14" y="14" width="6" height="6"></rect>
-                  </svg>
-                </span>
+              <button type="button" class="composer-menu-item composer-menu-item--pixel" id="openPixelArtDrawerBtn" role="menuitem" aria-label="ピクセルを作成" title="ピクセルを作成">
                 <span>ピクセル</span>
               </button>
             </div>
@@ -715,3 +705,6 @@
   <script type="module" src="firebase-bootstrap.js"></script>
 </body>
 </html>
+
+
+
