@@ -132,7 +132,6 @@ function makeBackend(db, auth, user, profile) {
         !cloudinaryConfig.uploadPreset || String(cloudinaryConfig.uploadPreset).startsWith("YOUR_")) {
       throw new Error("画像保存設定が未完了です。firebase-config.js にCloudinaryのCloud nameとUnsigned presetを設定してください。");
     }
-    // base64のデータ量が大きすぎるファイルを弾く（圧縮後の目安約4MB）。
     if (dataUrl.length > 5_600_000) {
       throw new Error("画像が大きすぎます。4MB以下の画像を選んでください。");
     }
@@ -407,7 +406,6 @@ function makeBackend(db, auth, user, profile) {
       result = { id: roomId, ...r, memberCount: (Number(r.memberCount) || 0) + 1, alreadyJoined: false };
       return true;
     });
-    // メンバー文書の作成後に人数を更新し、Firestoreルールのメンバー判定と競合しないようにする。
     if (wasAdded) await updateDoc(targetRoom, { memberCount: increment(1) });
     if (!result) throw new Error("ルームに参加できませんでした。");
     return result;
@@ -475,6 +473,7 @@ function makeBackend(db, auth, user, profile) {
     const image = uploadedImages[0] || "";
     const payload = {
       type: message.type || (uploadedImages.length ? "image" : "text"),
+      senderType: message.senderType || null,
       senderUid: uid,
       senderId: publicId,
       senderName: profile.name,
@@ -486,6 +485,8 @@ function makeBackend(db, auth, user, profile) {
       replyTo: message.replyTo || null,
       alarmInfo: message.alarmInfo || null,
       poll: message.poll || null,
+      roulette: message.roulette || null,
+      pixelArt: message.pixelArt || null,
       likes: [],
       readBy: [],
       createdAtMs: Number(message.createdAtMs) || Date.now(),
@@ -534,56 +535,132 @@ function makeBackend(db, auth, user, profile) {
     await batch.commit();
   }
 
-  async function askGemini(roomId, prompt, history) {
+  async function askGemini(roomId, prompt, history, options = {}) {
     const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
     if (!workerUrl) {
       throw new Error("Gemini Worker URLが未設定です。firebase-config.jsにCloudflare WorkerのURLを設定してください。");
     }
     const idToken = await user.getIdToken();
+    const requestPayload = {
+      prompt: String(prompt || "このルームの直近の会話を要約してください。").slice(0, 1200),
+      history: (Array.isArray(history) ? history : []).slice(-30).map((item) => ({
+        name: String(item.name || "ユーザー").slice(0, 40),
+        text: String(item.text || "").slice(0, 1200)
+      }))
+    };
+    if (options.replyTo && options.replyTo.preview) {
+      requestPayload.replyContext = {
+        sender: String(options.replyTo.sender || "ユーザー").slice(0, 40),
+        text: String(options.replyTo.preview || "").slice(0, 600)
+      };
+    }
+
     const response = await fetch(workerUrl, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         "Authorization": `Bearer ${idToken}`
       },
-      body: JSON.stringify({
-        prompt: String(prompt || "このルームの直近の会話を要約してください。").slice(0, 1200),
-        history: (Array.isArray(history) ? history : []).slice(-30).map((item) => ({
-          name: String(item.name || "ユーザー").slice(0, 40),
-          text: String(item.text || "").slice(0, 1200)
-        }))
-      })
+      body: JSON.stringify(requestPayload)
     });
     const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.answer) {
+    if (!response.ok || (!payload.answer && !payload.action)) {
       const message = payload.error || `Workerがエラーを返しました (HTTP ${response.status})`;
       throw new Error(message);
     }
 
     const now = Date.now();
     const messageId = `gemini_${now}_${Math.random().toString(36).slice(2, 7)}`;
+    const action = payload.action && typeof payload.action === "object" ? payload.action : null;
+
+    let msgType = "assistant";
+    let poll = null;
+    let roulette = null;
+    let pixelArt = null;
+    let alarmInfo = null;
+    let alarmDoc = null;
+
+    if (action?.type === "poll" && Array.isArray(action.options) && action.options.length >= 2) {
+      msgType = "poll";
+      poll = {
+        question: String(action.question || "投票").slice(0, 80),
+        allowMultiple: Boolean(action.allowMultiple),
+        isClosed: false,
+        confirmedVoterIds: [],
+        options: action.options.slice(0, 6).map((label, idx) => ({
+          id: `opt_${now}_${idx + 1}`,
+          label: String(label).slice(0, 40),
+          voterIds: []
+        }))
+      };
+    } else if (action?.type === "roulette" && Array.isArray(action.items) && action.items.length >= 2) {
+      msgType = "roulette";
+      const items = action.items.slice(0, 10).map((v) => String(v).slice(0, 24));
+      const winnerIndex = Math.floor(Math.random() * items.length);
+      const sliceAngle = 360 / items.length;
+      const jitter = (Math.random() - 0.5) * sliceAngle * 0.64;
+      const targetCenter = (winnerIndex + 0.5) * sliceAngle + jitter;
+      const rMod = (360 - (targetCenter % 360) + 360) % 360;
+      const spins = 5 + Math.floor(Math.random() * 3);
+      roulette = {
+        title: String(action.title || "").slice(0, 30),
+        items,
+        winnerIndex,
+        finalAngle: spins * 360 + rMod,
+        durationMs: 4200
+      };
+    } else if (action?.type === "pixelArt" && Array.isArray(action.pixels) && action.pixels.length === 64) {
+      msgType = "pixelArt";
+      pixelArt = {
+        title: String(action.title || "").slice(0, 30),
+        pixels: action.pixels.map((v) => (Number.isInteger(v) && v >= 0 && v <= 7 ? v : -1))
+      };
+    } else if (action?.type === "alarm" && Number.isFinite(Number(action.targetTimeMs)) && action.title) {
+      const alarmId = `alarm_${now}_${Math.random().toString(36).slice(2, 6)}`;
+      alarmInfo = {
+        id: alarmId,
+        targetTimeMs: Number(action.targetTimeMs),
+        title: String(action.title).slice(0, 60)
+      };
+      alarmDoc = {
+        id: alarmId,
+        targetTimeMs: alarmInfo.targetTimeMs,
+        title: alarmInfo.title,
+        messageId,
+        createdBy: uid,
+        isCompleted: false
+      };
+    }
+
     const savedMessage = {
-      type: "assistant",
+      type: msgType,
       senderType: "assistant",
       senderUid: uid,
       senderId: "gemini",
       senderName: "Gemini",
       senderColor: "#625b73",
       senderAvatar: "",
-      text: String(payload.answer).slice(0, 8000),
+      text: String(payload.answer || "").slice(0, 8000),
       image: "",
       images: [],
-      replyTo: null,
-      alarmInfo: null,
-      poll: null,
+      replyTo: options.replyTo ? { ...options.replyTo } : null,
+      alarmInfo,
+      poll,
+      roulette,
+      pixelArt,
       likes: [],
       readBy: [],
       createdAtMs: now,
       createdAtLabel: new Date(now).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
     };
+
     const batch = writeBatch(db);
     batch.set(doc(db, "rooms", roomId, "messages", messageId), savedMessage);
     batch.update(roomRef(roomId), { commentCount: increment(1), lastActivityAtMs: now });
+    if (alarmDoc) {
+      const { id: alarmId, ...alarmFields } = alarmDoc;
+      batch.set(doc(db, "rooms", roomId, "alarms", alarmId), alarmFields);
+    }
     await batch.commit();
     return { id: messageId, roomId, ...savedMessage, createdAt: savedMessage.createdAtLabel };
   }
