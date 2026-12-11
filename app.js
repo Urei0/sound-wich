@@ -824,6 +824,8 @@
     return thumb;
   }
 
+  // 既読アイコン用の情報を作る。ルームのメンバー情報（名前・色・画像）をそのまま使う。
+  // メンバー一覧にいない人（ルームを抜けた人など）は、画像や色が分からないので灰色の丸（left: true）で表す。
   function resolveReaderInfo(entry, room = null) {
     if (!entry) return null;
     if (typeof entry === "object") {
@@ -832,7 +834,8 @@
       return {
         name,
         initial: String(entry.initial || name.charAt(0)).slice(0, 1),
-        color: entry.color || AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length]
+        color: entry.color || AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length],
+        image: entry.image || ""
       };
     }
     const key = String(entry).trim();
@@ -844,7 +847,8 @@
       return {
         name: roomMember.name,
         initial: String(roomMember.name || key).slice(0, 1),
-        color: roomMember.color || AVATAR_COLORS[0]
+        color: roomMember.color || AVATAR_COLORS[0],
+        image: roomMember.image || ""
       };
     }
     if (SAMPLE_READERS[key]) return SAMPLE_READERS[key];
@@ -852,11 +856,32 @@
       const u = SAMPLE_USERS[key];
       return { name: u.name, initial: u.name.charAt(0), color: u.color };
     }
+    // メンバー一覧が読み込み済みなのに見つからない = ルームを抜けた人など → 灰色の丸
+    if (room && Array.isArray(room.members) && room.members.length > 0) {
+      return { name: "退出済みのメンバー", initial: "", color: "#c4c9d1", image: "", left: true };
+    }
     return {
       name: key,
       initial: key.charAt(0),
       color: AVATAR_COLORS[key.charCodeAt(0) % AVATAR_COLORS.length]
     };
+  }
+
+  // 既読アイコン（丸）にユーザーの画像・色・頭文字を反映する。
+  function applyReaderAvatar(dot, reader) {
+    if (reader.left) {
+      dot.classList.add("is-left");
+      dot.style.backgroundImage = "none";
+      dot.style.backgroundColor = reader.color;
+      dot.textContent = "";
+      return;
+    }
+    // 画像があれば画像、なければ色＋頭文字（他のアバターと同じ renderAvatarElement を使う）
+    renderAvatarElement(dot, {
+      name: reader.initial || reader.name,
+      color: reader.color,
+      image: reader.image ? String(reader.image).replace(/["\\\r\n]/g, "") : ""
+    });
   }
 
   function resolveMessageSenderProfile(msg, senderName, room) {
@@ -2314,9 +2339,8 @@
         visibleReaders.forEach((reader) => {
           const dot = document.createElement("span");
           dot.className = "read-avatar";
-          dot.style.backgroundColor = reader.color;
-          dot.textContent = reader.initial;
-          dot.title = `${reader.name} が既読`;
+          applyReaderAvatar(dot, reader);
+          dot.title = reader.left ? "ルームを退出したメンバーが既読" : `${reader.name} が既読`;
           receiptRow.appendChild(dot);
         });
 
@@ -2364,8 +2388,7 @@
           item.className = "read-expanded-item";
           const dot = document.createElement("span");
           dot.className = "read-avatar";
-          dot.style.backgroundColor = reader.color;
-          dot.textContent = reader.initial;
+          applyReaderAvatar(dot, reader);
           const nameSpan = document.createElement("span");
           nameSpan.textContent = reader.name;
           item.appendChild(dot);
