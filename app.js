@@ -537,8 +537,6 @@
   const roomOptionsStep = document.getElementById("roomOptionsStep");
   const roomStepNameLabel = document.getElementById("roomStepNameLabel");
   const roomStepBackBtn = document.getElementById("roomStepBackBtn");
-  const roomBgDetails = document.querySelector(".room-bg-details");
-  const roomBgSummary = roomBgDetails ? roomBgDetails.querySelector("summary") : null;
   const roomTalkIdDisplay = document.getElementById("roomTalkIdDisplay");
   const regenRoomIdBtn = document.getElementById("regenRoomIdBtn");
   const copyRoomIdBtn = document.getElementById("copyRoomIdBtn");
@@ -3041,13 +3039,8 @@
     roomOptionsStep.hidden = !showOptions;
     if (showOptions) {
       roomStepNameLabel.textContent = roomNameInput.value.trim() || "新しいルーム";
-      // 2段階目では背景色・画像の選択肢を最初から開いておく。
-      if (roomBgDetails) roomBgDetails.open = true;
-      if (roomBgSummary) roomBgSummary.textContent = "背景色・画像を選ぶ";
       requestAnimationFrame(() => sidebarRoomPanel.scrollTo({ top: 0, behavior: "smooth" }));
     } else {
-      if (roomBgDetails) roomBgDetails.open = false;
-      if (roomBgSummary) roomBgSummary.textContent = "背景色・画像を選ぶ";
       roomNameNextBtn.hidden = !roomNameInput.value.trim();
       roomNameNextBtn.disabled = !roomNameInput.value.trim();
     }
@@ -3068,8 +3061,6 @@
     setAddRoomChooser(false);
     joinRoomError.hidden = true;
     roomForm.classList.remove("is-room-wizard", "is-room-wizard-name", "is-room-wizard-options");
-    sidebarRoomPanel.classList.remove("is-room-panel-compact");
-    if (roomBgDetails) roomBgDetails.open = false;
     roomNameStep.hidden = false;
     roomOptionsStep.hidden = false;
     roomNameNextBtn.hidden = true;
@@ -3113,7 +3104,6 @@
     sidebarRoomPanel.hidden = false;
 
     if ((mode === "create" || mode === "edit") && isMobileLayoutActive()) {
-      sidebarRoomPanel.classList.add("is-room-panel-compact");
       roomForm.classList.add("is-room-wizard");
       setRoomWizardStep("name");
       updateRoomNameStep();
@@ -3134,7 +3124,6 @@
     roomSidebar.classList.remove("is-panel-open");
     roomPeekDismiss.hidden = true;
     sidebarRoomPanel.hidden = true;
-    sidebarRoomPanel.classList.remove("is-room-panel-compact");
   }
 
   openAddRoomBtn.addEventListener("click", (e) => {
