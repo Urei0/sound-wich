@@ -430,7 +430,7 @@
             <!-- JSでメッセージを描画 -->
           </div>
 
-          <!-- スマホ長押しアクションメニュー（いいね / 返信 / コピー） -->
+          <!-- スマホ長押しアクションメニュー（いいね / 返信 / AI返信 / コピー） -->
           <div class="mobile-msg-action-menu" id="mobileMsgActionMenu" hidden role="menu" aria-label="メッセージ操作">
             <button type="button" class="mobile-action-btn" id="mobileActionLikeBtn" role="menuitem">
               <span class="thumbs-up" aria-hidden="true"></span>
@@ -442,6 +442,12 @@
                 <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
               </svg>
               <span>返信</span>
+            </button>
+            <button type="button" class="mobile-action-btn" id="mobileActionAiReplyBtn" role="menuitem">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5Z"></path>
+              </svg>
+              <span>AI返信</span>
             </button>
             <button type="button" class="mobile-action-btn" id="mobileActionCopyBtn" role="menuitem">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -494,6 +500,52 @@
             </div>
           </div>
 
+          <!-- インラインルーレット作成バー -->
+          <div class="accordion-wrap composer-drawer-wrap" id="rouletteDrawerWrap" aria-hidden="true">
+            <div class="accordion-inner">
+              <form class="roulette-inline-drawer" id="rouletteForm">
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title">ルーレットを作成（1回限定で結果を全員に再現）</span>
+                  <button type="button" class="text-close-btn" id="closeRouletteDrawerBtn" aria-label="閉じる">✕</button>
+                </div>
+                <input type="text" id="rouletteTitleInput" class="field-input" maxlength="30" placeholder="タイトル（任意・例: 今日のランチ）">
+                <div class="poll-options-editor" id="rouletteOptionsList"></div>
+                <div class="poll-inline-controls">
+                  <button type="button" class="upload-link poll-add-option-link" id="addRouletteOptionBtn">+ 項目を追加</button>
+                  <button type="submit" class="btn btn-primary btn-sm">回して送信</button>
+                </div>
+                <p class="field-error" id="rouletteFormError" hidden></p>
+              </form>
+            </div>
+          </div>
+
+          <!-- インライン8x8ドット絵作成バー -->
+          <div class="accordion-wrap composer-drawer-wrap" id="pixelArtDrawerWrap" aria-hidden="true">
+            <div class="accordion-inner">
+              <form class="pixel-inline-drawer" id="pixelArtForm">
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title">8×8 ドット絵を描く（8色）</span>
+                  <button type="button" class="text-close-btn" id="closePixelArtDrawerBtn" aria-label="閉じる">✕</button>
+                </div>
+                <div class="pixel-editor-layout">
+                  <div class="pixel-editor-grid" id="pixelEditorGrid" aria-label="8x8ドット絵キャンバス"></div>
+                  <div class="pixel-editor-controls">
+                    <div class="pixel-palette" id="pixelPalette" aria-label="8色パレット"></div>
+                    <div class="pixel-tool-row">
+                      <button type="button" class="btn btn-secondary btn-sm" id="pixelEraserBtn">消しゴム</button>
+                      <button type="button" class="btn btn-ghost btn-sm" id="pixelClearBtn">全消去</button>
+                    </div>
+                    <input type="text" id="pixelArtCaptionInput" class="field-input" maxlength="100" placeholder="一言コメント（任意）">
+                    <div class="inline-actions-end">
+                      <button type="submit" class="btn btn-primary btn-sm">送信</button>
+                    </div>
+                  </div>
+                </div>
+                <p class="field-error" id="pixelArtFormError" hidden></p>
+              </form>
+            </div>
+          </div>
+
           <div class="reply-bar" id="replyBar" hidden>
             <div class="reply-bar-body">
               <span class="reply-bar-label" id="replyBarSender"></span>
@@ -507,33 +559,78 @@
             <span class="image-draft-count" id="imageDraftCount"></span>
           </div>
 
-          <!-- 入力欄：画像 → 投票 → アラーム → メッセージ入力 → 送信 -->
+          <!-- 入力欄：＋ボタン（5機能メニュー） → 複数行対応メッセージ入力 → 送信 -->
           <form class="chat-composer" id="chatForm">
+            <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
+
             <div class="mention-suggestions" id="mentionSuggestions" role="listbox" aria-label="メンション候補" hidden></div>
-            <label class="attach-btn" title="画像を送る（最大5枚・自動圧縮）">
-              <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
-                <circle cx="8.5" cy="8.5" r="1.5"></circle>
-                <polyline points="21 15 16 10 5 21"></polyline>
-              </svg>
-            </label>
-            <button type="button" class="attach-btn poll-trigger-btn" id="openPollModalBtn" title="投票を作成" aria-label="投票を作成">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <line x1="18" y1="20" x2="18" y2="10"></line>
-                <line x1="12" y1="20" x2="12" y2="4"></line>
-                <line x1="6" y1="20" x2="6" y2="14"></line>
+
+            <!-- iPhoneメール風の浮き出しメニュー -->
+            <div class="composer-plus-menu" id="composerPlusMenu" role="menu" aria-label="機能を追加" aria-hidden="true">
+              <button type="button" class="composer-menu-item" id="menuImageBtn" role="menuitem">
+                <span class="composer-menu-icon is-image">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="3" y="3" width="18" height="18" rx="2" ry="2"></rect>
+                    <circle cx="8.5" cy="8.5" r="1.5"></circle>
+                    <polyline points="21 15 16 10 5 21"></polyline>
+                  </svg>
+                </span>
+                <span>画像を送る</span>
+              </button>
+              <button type="button" class="composer-menu-item" id="openPollModalBtn" role="menuitem">
+                <span class="composer-menu-icon is-poll">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <line x1="18" y1="20" x2="18" y2="10"></line>
+                    <line x1="12" y1="20" x2="12" y2="4"></line>
+                    <line x1="6" y1="20" x2="6" y2="14"></line>
+                  </svg>
+                </span>
+                <span>投票を作る</span>
+              </button>
+              <button type="button" class="composer-menu-item" id="openAlarmDrawerBtn" role="menuitem">
+                <span class="composer-menu-icon is-alarm">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="13" r="8"></circle>
+                    <polyline points="12 9 12 13 14.5 14.5"></polyline>
+                    <path d="M5 3L2 6"></path>
+                    <path d="M22 6l-3-3"></path>
+                  </svg>
+                </span>
+                <span>アラーム</span>
+              </button>
+              <button type="button" class="composer-menu-item" id="openRouletteDrawerBtn" role="menuitem">
+                <span class="composer-menu-icon is-roulette">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <line x1="12" y1="3" x2="12" y2="12"></line>
+                    <line x1="12" y1="12" x2="19.8" y2="16.5"></line>
+                    <line x1="12" y1="12" x2="4.2" y2="16.5"></line>
+                  </svg>
+                </span>
+                <span>ルーレット</span>
+              </button>
+              <button type="button" class="composer-menu-item" id="openPixelArtDrawerBtn" role="menuitem">
+                <span class="composer-menu-icon is-pixel">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="4" width="6" height="6"></rect>
+                    <rect x="14" y="4" width="6" height="6"></rect>
+                    <rect x="4" y="14" width="6" height="6"></rect>
+                    <rect x="14" y="14" width="6" height="6"></rect>
+                  </svg>
+                </span>
+                <span>ドット絵 (8×8)</span>
+              </button>
+            </div>
+
+            <button type="button" class="composer-plus-btn" id="openComposerPlusBtn" title="メニューを開く" aria-label="画像や投票などを追加" aria-expanded="false">
+              <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+                <line x1="12" y1="5" x2="12" y2="19"></line>
+                <line x1="5" y1="12" x2="19" y2="12"></line>
               </svg>
             </button>
-            <button type="button" class="attach-btn alarm-trigger-btn" id="openAlarmDrawerBtn" title="アラームをセット" aria-label="アラームをセット">
-              <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="12" cy="13" r="8"></circle>
-                <polyline points="12 9 12 13 14.5 14.5"></polyline>
-                <path d="M5 3L2 6"></path>
-                <path d="M22 6l-3-3"></path>
-              </svg>
-            </button>
-            <input type="text" class="chat-input" id="chatInput" placeholder="メッセージを入力（例: 12/10 15:00 資料提出）" autocomplete="off">
+
+            <textarea class="chat-input" id="chatInput" rows="1" placeholder="メッセージを入力（@Gemini で質問・投票やルーレット作成）" autocomplete="off"></textarea>
+
             <button type="submit" class="send-btn" aria-label="送信" title="送信">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
                 <polygon points="5 3 19 12 5 21 5 3"></polygon>
