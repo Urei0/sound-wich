@@ -488,7 +488,6 @@ button {
   gap: 10px;
 }
 
-/* トークルーム新規作成時に下側のトーク一覧チラ見せをタップして閉じる */
 .room-peek-dismiss {
   position: absolute;
   bottom: 0;
@@ -501,7 +500,6 @@ button {
   cursor: pointer;
 }
 
-/* サイドバー内シームレスフォーム（Liquid Glass・アニメーションなし・下側78pxを開けて一覧をチラ見せ） */
 .sidebar-inline-panel {
   position: absolute;
   top: 0;
@@ -604,7 +602,7 @@ button {
   display: none !important;
 }
 
-/* トークルームカード（明度のみ変化する上下グラデーション・単色・画像） */
+/* トークルームカード */
 .room-card {
   position: relative;
   height: 98px;
@@ -731,7 +729,7 @@ button {
   gap: 4px;
 }
 
-/* ルーム追加 (+) ボタン＆押した場所でアニメーション展開する Liquid Glass UI選択 */
+/* ルーム追加 (+) ボタン＆Liquid Glass選択 */
 .sidebar-footer {
   position: absolute;
   bottom: 0;
@@ -868,7 +866,6 @@ button {
   position: relative;
 }
 
-/* フローティング矢印（スマホ用）＆点々（PC/スマホ共通でヘッダー再表示） */
 .mobile-float-btn {
   display: none;
   border: 1px solid var(--border);
@@ -900,7 +897,6 @@ button {
   background: currentColor;
 }
 
-/* PCでヘッダーを非表示にしたときにも点々（⋯）を表示 */
 .app-frame.is-pc-header-collapsed .chat-header-shell {
   grid-template-rows: 0fr;
   opacity: 0;
@@ -924,7 +920,6 @@ button {
   padding-top: 48px;
 }
 
-/* チャットヘッダー（PC/スマホ共通で0fr⇔1frアニメーション） */
 .chat-header-shell {
   display: grid;
   grid-template-rows: 1fr;
@@ -984,7 +979,6 @@ button {
   white-space: nowrap;
 }
 
-/* グループIDや操作ボタン：PCはホバーで表示 */
 .chat-header-reveal {
   display: flex;
   align-items: center;
@@ -1044,7 +1038,6 @@ button {
   color: var(--text-main);
 }
 
-/* チャットヘッダー直下のシームレス展開：招待 / ルーム設定 */
 .chat-inline-drawer {
   background: var(--bg-surface);
   flex-shrink: 0;
@@ -1123,7 +1116,7 @@ button {
   min-width: 0;
 }
 
-/* アラーム表示セクション（直近1件＋スムーズなアコーディオンアニメーション） */
+/* アラーム表示セクション */
 .chat-alarm-section {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
@@ -1334,9 +1327,7 @@ button {
   margin: 0 4px 4px;
 }
 
-/* =========================================================
-   角ばった 👍 (サムズアップ) アイコン（等倍描画・にじみなし）
-   ========================================================= */
+/* サムズアップアイコン */
 .thumbs-up {
   position: relative;
   display: inline-block;
@@ -1382,7 +1373,7 @@ button {
   --thumb-color: #2b7de9;
 }
 
-/* コメント直下のYouTube風アクション行 */
+/* コメント直下のアクション行 */
 .comment-meta-row {
   display: flex;
   align-items: center;
@@ -1444,7 +1435,6 @@ button {
   color: var(--text-main);
 }
 
-/* 返信元の引用表示（吹き出し内） */
 .reply-quote {
   display: block;
   width: 100%;
@@ -1514,7 +1504,6 @@ button {
   border-top-right-radius: 4px;
 }
 
-/* チャット内のURLリンク（青色でクリック可能） */
 .chat-link {
   color: var(--link-color);
   text-decoration: underline;
@@ -1525,7 +1514,6 @@ button {
   opacity: 0.8;
 }
 
-/* メッセージ内の控えめなアラーム登録メモ */
 .msg-alarm-note {
   margin-top: 5px;
   padding: 0;
@@ -2097,7 +2085,7 @@ button {
   color: var(--text-main);
 }
 
-/* 画像複数選択ドラフトバー（最大5枚） */
+/* 画像複数選択ドラフトバー */
 .image-draft-bar {
   border-top: 1px solid var(--border);
   background: var(--bg-subtle);
@@ -3923,72 +3911,86 @@ button {
 }
 
 /* =========================================================
-   ＋ボタンメニュー・AI返信・ルーレット・8x8ドット絵
+   iOS Liquid Glass & 白単色統一（＋ボタンメニュー・AI返信・ルーレット・ドット絵）
    ========================================================= */
 .composer-plus-btn {
+  position: relative;
   width: 36px;
   height: 36px;
   border-radius: 50%;
-  border: 1px solid var(--border);
-  background: var(--bg-subtle);
+  border: none;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.85) 0%, rgb(255 255 255 / 0.6) 100%);
+  -webkit-backdrop-filter: blur(12px) saturate(160%);
+  backdrop-filter: blur(12px) saturate(160%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.95),
+    inset 0 0 0 1px rgb(15 23 42 / 0.08),
+    0 4px 12px rgb(15 23 42 / 0.08);
   color: var(--text-main);
   display: inline-flex;
   align-items: center;
   justify-content: center;
   flex-shrink: 0;
   padding: 0;
-  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease, color 0.15s ease;
+  transition: transform 0.24s cubic-bezier(0.34, 1.56, 0.64, 1), background 0.15s ease, box-shadow 0.15s ease;
 }
 
 .composer-plus-btn:hover {
-  background: var(--bg-hover);
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.98) 0%, rgb(255 255 255 / 0.78) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 1),
+    inset 0 0 0 1px rgb(15 23 42 / 0.12),
+    0 6px 16px rgb(15 23 42 / 0.1);
 }
 
 .composer-plus-btn.is-open {
-  background: var(--text-main);
-  color: var(--bg-surface);
-  border-color: var(--text-main);
+  background: rgb(255 255 255 / 0.95);
+  color: var(--text-main);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 1),
+    inset 0 0 0 1px rgb(15 23 42 / 0.16),
+    0 4px 14px rgb(15 23 42 / 0.12);
   transform: rotate(45deg);
 }
 
+/* iOS Liquid Glass 風ポップアップカード（白単色＆すりガラス） */
 .composer-plus-menu {
   position: absolute;
   left: 10px;
   bottom: calc(100% + 10px);
   z-index: 85;
-  min-width: 196px;
-  padding: 7px;
-  border-radius: 18px;
-  background: rgba(255, 255, 255, 0.9);
-  -webkit-backdrop-filter: blur(18px) saturate(180%);
-  backdrop-filter: blur(18px) saturate(180%);
-  border: 1px solid rgba(255, 255, 255, 0.72);
+  min-width: 204px;
+  padding: 6px;
+  border: none;
+  border-radius: 20px;
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.76) 0%, rgb(255 255 255 / 0.56) 100%);
+  -webkit-backdrop-filter: blur(22px) saturate(180%);
+  backdrop-filter: blur(22px) saturate(180%);
   box-shadow:
-    0 14px 36px rgba(15, 23, 42, 0.16),
-    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    inset 0 1px 0 rgb(255 255 255 / 0.94),
+    inset 0 -1px 0 rgb(255 255 255 / 0.28),
+    inset 0 0 0 1px rgb(255 255 255 / 0.58),
+    0 16px 40px rgb(15 23 42 / 0.14),
+    0 2px 6px rgb(15 23 42 / 0.06);
   display: flex;
   flex-direction: column;
   gap: 2px;
   transform-origin: 18px bottom;
   opacity: 0;
-  transform: translateY(10px) scale(0.84);
+  transform: translateY(10px) scale(0.86);
   pointer-events: none;
   transition:
-    transform 0.25s cubic-bezier(0.34, 1.36, 0.64, 1),
-    opacity 0.17s ease;
+    transform 0.26s cubic-bezier(0.32, 1.32, 0.64, 1),
+    opacity 0.18s ease;
 }
 
-.composer-plus-menu::after {
+.composer-plus-menu::before {
   content: "";
   position: absolute;
-  left: 13px;
-  bottom: -6px;
-  width: 12px;
-  height: 12px;
-  background: rgba(255, 255, 255, 0.9);
-  transform: rotate(45deg);
-  border-right: 1px solid rgba(255, 255, 255, 0.72);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.58), transparent 58%);
 }
 
 .composer-plus-menu.is-open {
@@ -3998,10 +4000,12 @@ button {
 }
 
 .composer-menu-item {
+  position: relative;
+  z-index: 1;
   border: 0;
   background: transparent;
-  border-radius: 11px;
-  padding: 8px 10px;
+  border-radius: 13px;
+  padding: 7px 10px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -4009,33 +4013,43 @@ button {
   font-weight: 600;
   color: var(--text-main);
   text-align: left;
-  transition: background-color 0.12s ease, transform 0.1s ease;
+  transition: background-color 0.14s ease, transform 0.1s ease, box-shadow 0.14s ease;
 }
 
 .composer-menu-item:hover {
-  background: rgba(15, 23, 42, 0.06);
+  background: rgb(255 255 255 / 0.68);
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.85), 0 1px 3px rgb(15 23 42 / 0.05);
 }
 
 .composer-menu-item:active {
   transform: scale(0.98);
 }
 
+/* 白い単色＋繊細な白ガラスカプセルアイコンに統一 */
 .composer-menu-icon {
   width: 28px;
   height: 28px;
-  border-radius: 8px;
+  border-radius: 9px;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  color: #ffffff;
   flex-shrink: 0;
+  background: rgb(255 255 255 / 0.82);
+  color: var(--text-main);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.96),
+    inset 0 0 0 1px rgb(15 23 42 / 0.07),
+    0 1px 3px rgb(15 23 42 / 0.05);
 }
 
-.composer-menu-icon.is-image { background: #3b82f6; }
-.composer-menu-icon.is-poll { background: #10b981; }
-.composer-menu-icon.is-alarm { background: #f59e0b; }
-.composer-menu-icon.is-roulette { background: #ec4899; }
-.composer-menu-icon.is-pixel { background: #8b5cf6; }
+.composer-menu-icon.is-image,
+.composer-menu-icon.is-poll,
+.composer-menu-icon.is-alarm,
+.composer-menu-icon.is-roulette,
+.composer-menu-icon.is-pixel {
+  background: rgb(255 255 255 / 0.82);
+  color: var(--text-main);
+}
 
 .mention-gemini-hints {
   padding: 6px;
@@ -4048,7 +4062,7 @@ button {
 
 .mention-gemini-hint-title {
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
   color: var(--text-muted);
 }
 
@@ -4060,18 +4074,17 @@ button {
 
 .mention-hint-chip {
   border: 1px solid var(--border);
-  background: var(--bg-subtle);
+  background: var(--bg-surface);
   color: var(--text-main);
   border-radius: 999px;
-  padding: 2px 8px;
+  padding: 2px 9px;
   font-size: 11px;
   font-weight: 600;
 }
 
 .mention-hint-chip:hover {
-  background: var(--accent-soft);
-  border-color: var(--accent);
-  color: var(--accent);
+  background: var(--bg-subtle);
+  border-color: var(--border-strong);
 }
 
 .yt-ai-reply-btn {
@@ -4081,7 +4094,7 @@ button {
   border-radius: 999px;
   padding: 2px 6px;
   font-size: 10px;
-  font-weight: 700;
+  font-weight: 600;
   display: inline-flex;
   align-items: center;
   gap: 3px;
@@ -4089,8 +4102,8 @@ button {
 }
 
 .yt-ai-reply-btn:hover {
-  background: rgba(109, 40, 217, 0.1);
-  color: #6d28d9;
+  background: var(--bg-subtle);
+  color: var(--text-main);
 }
 
 .roulette-inline-drawer,
