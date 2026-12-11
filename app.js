@@ -2826,6 +2826,9 @@
     }
   }
 
+  // Geminiへ送る会話履歴の最大件数（少ないほど応答が速い。Worker側の MAX_HISTORY_ITEMS と揃える）
+  const GEMINI_HISTORY_LIMIT = 12;
+
   function getGeminiCommand(text) {
     const match = String(text || "").match(/^\s*@(?:gemeni|gemini)\b(?:[\s:：,、-]+([\s\S]*))?\s*$/i);
     if (!match) return null;
@@ -2838,10 +2841,10 @@
     if (!room) return false;
     // 履歴は「今回の質問を投稿する前」に作る（質問が履歴と promptText の両方に入って二重送信されるのを防ぐ）
     const history = (state.messagesByRoom[roomId] || []).filter((item) => normalizeMessageText(item.text) && item.type !== "system")
-      .slice(-30).map((item) => ({ name: item.senderName || (item.senderType === "assistant" ? "Gemini" : "ユーザー"), text: item.text }));
+      .slice(-GEMINI_HISTORY_LIMIT).map((item) => ({ name: item.senderName || (item.senderType === "assistant" ? "Gemini" : "ユーザー"), text: item.text }));
     const accepted = confirm(`Geminiに質問します。
 
-このルームの直近最大30件のテキスト会話と、今回の質問がGoogle Geminiへ送信されます。画像そのものは送信しません。
+このルームの直近最大${GEMINI_HISTORY_LIMIT}件のテキスト会話と、今回の質問がGoogle Geminiへ送信されます。画像そのものは送信しません。
 
 無料枠では、送信内容がGoogleのサービス改善に利用される場合があります。住所・電話番号・パスワードなどの個人情報や、他の人に送信の同意を得ていない内容は含めないでください。
 
