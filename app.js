@@ -832,6 +832,7 @@
       const name = String(entry.name || entry.id || "").trim();
       if (!name) return null;
       return {
+        id: String(entry.id || "").trim(),
         name,
         initial: String(entry.initial || name.charAt(0)).slice(0, 1),
         color: entry.color || AVATAR_COLORS[name.charCodeAt(0) % AVATAR_COLORS.length],
@@ -845,6 +846,7 @@
       : null;
     if (roomMember) {
       return {
+        id: key,
         name: roomMember.name,
         initial: String(roomMember.name || key).slice(0, 1),
         color: roomMember.color || AVATAR_COLORS[0],
@@ -858,9 +860,10 @@
     }
     // メンバー一覧が読み込み済みなのに見つからない = ルームを抜けた人など → 灰色の丸
     if (room && Array.isArray(room.members) && room.members.length > 0) {
-      return { name: "退出済みのメンバー", initial: "", color: "#c4c9d1", image: "", left: true };
+      return { id: key, name: "退出済みのメンバー", initial: "", color: "#c4c9d1", image: "", left: true };
     }
     return {
+      id: key,
       name: key,
       initial: key.charAt(0),
       color: AVATAR_COLORS[key.charCodeAt(0) % AVATAR_COLORS.length]
@@ -882,6 +885,20 @@
       color: reader.color,
       image: reader.image ? String(reader.image).replace(/["\\\r\n]/g, "") : ""
     });
+  }
+
+  // 既読アイコンをクリック/タップ/キー操作でプロフィール表示できるようにする。
+  // ダイアログに渡す仮の表示内容（名前・色・画像）は WeakMap に保持し、開いた後に公開プロフィールで更新される。
+  const readerProfileData = new WeakMap();
+  function makeReaderAvatarClickable(dot, reader) {
+    if (!reader || !reader.id) return;
+    readerProfileData.set(dot, reader);
+    dot.classList.add("is-profile-trigger");
+    dot.dataset.publicUserId = reader.id;
+    dot.setAttribute("role", "button");
+    dot.tabIndex = 0;
+    dot.setAttribute("aria-haspopup", "dialog");
+    dot.setAttribute("aria-label", reader.left ? "退出したメンバーのプロフィールを表示" : `${reader.name}のプロフィールを表示`);
   }
 
   function resolveMessageSenderProfile(msg, senderName, room) {
@@ -2340,7 +2357,8 @@
           const dot = document.createElement("span");
           dot.className = "read-avatar";
           applyReaderAvatar(dot, reader);
-          dot.title = reader.left ? "ルームを退出したメンバーが既読" : `${reader.name} が既読`;
+          makeReaderAvatarClickable(dot, reader);
+          dot.title = reader.left ? "ルームを退出したメンバーが既読（クリックでプロフィール）" : `${reader.name} が既読（クリックでプロフィール）`;
           receiptRow.appendChild(dot);
         });
 
@@ -2389,6 +2407,8 @@
           const dot = document.createElement("span");
           dot.className = "read-avatar";
           applyReaderAvatar(dot, reader);
+          makeReaderAvatarClickable(dot, reader);
+          dot.title = reader.left ? "退出したメンバーのプロフィールを表示" : `${reader.name}のプロフィールを表示`;
           const nameSpan = document.createElement("span");
           nameSpan.textContent = reader.name;
           item.appendChild(dot);
@@ -3740,9 +3760,23 @@
     openUserProfileDialog(message.senderId || avatar.dataset.publicUserId, fallback);
   });
 
+  // 既読アイコンから公開プロフィールを表示（退出したメンバーも、公開IDがあれば表示できる）
+  chatMessagesEl.addEventListener("click", (event) => {
+    const dot = event.target.closest(".read-avatar.is-profile-trigger");
+    if (!dot) return;
+    const reader = readerProfileData.get(dot) || {};
+    const id = dot.dataset.publicUserId || reader.id;
+    openUserProfileDialog(id, {
+      id,
+      name: reader.left ? "ユーザー" : reader.name,
+      color: reader.color,
+      image: reader.image
+    });
+  });
+
   chatMessagesEl.addEventListener("keydown", (event) => {
     if (event.key !== "Enter" && event.key !== " ") return;
-    const avatar = event.target.closest(".message-sender-avatar.is-profile-trigger");
+    const avatar = event.target.closest(".message-sender-avatar.is-profile-trigger, .read-avatar.is-profile-trigger");
     if (!avatar) return;
     event.preventDefault();
     avatar.click();
