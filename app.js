@@ -1,3 +1,10 @@
+
+
+
+
+
+
+
 (function () {
   "use strict";
 
@@ -350,6 +357,7 @@
   const closePixelArtDrawerBtn = document.getElementById("closePixelArtDrawerBtn");
   const pixelEditorGrid = document.getElementById("pixelEditorGrid");
   const pixelPalette = document.getElementById("pixelPalette");
+  const pixelPenBtn = document.getElementById("pixelPenBtn");
   const pixelEraserBtn = document.getElementById("pixelEraserBtn");
   const pixelClearBtn = document.getElementById("pixelClearBtn");
   const pixelArtCaptionInput = document.getElementById("pixelArtCaptionInput");
@@ -1823,6 +1831,7 @@
   // ==========================================================================
   let draftPixels = new Array(64).fill(-1);
   let activePixelColor = 0;
+  let lastPixelColor = 0;
   let isPixelPainting = false;
 
   function createPixelArtDataUrl(pixels, size = 512, fillBackdrop = "") {
@@ -1892,8 +1901,13 @@
     pixelPalette.querySelectorAll(".pixel-color-btn").forEach((btn, idx) => {
       btn.classList.toggle("is-active", activePixelColor === idx);
     });
+    const penActive = activePixelColor >= 0;
+    const eraserActive = activePixelColor === -1;
+    if (pixelPenBtn) {
+      pixelPenBtn.classList.toggle("is-active", penActive);
+      pixelPenBtn.setAttribute("aria-pressed", String(penActive));
+    }
     if (pixelEraserBtn) {
-      const eraserActive = activePixelColor === -1;
       pixelEraserBtn.classList.toggle("is-active", eraserActive);
       pixelEraserBtn.setAttribute("aria-pressed", String(eraserActive));
     }
@@ -1924,11 +1938,13 @@
       btn.style.backgroundColor = hex;
       btn.setAttribute("aria-label", `色 ${idx + 1}`);
       btn.addEventListener("click", () => {
+        lastPixelColor = idx;
         activePixelColor = idx;
         updatePixelToolButtons();
       });
       pixelPalette.appendChild(btn);
     });
+    updatePixelToolButtons();
 
     pixelEditorGrid.addEventListener("pointerdown", (e) => {
       const cell = e.target.closest(".pixel-editor-cell");
@@ -3450,6 +3466,7 @@
       pixelArtCaptionInput.value = "";
       pixelArtFormError.hidden = true;
       activePixelColor = 0;
+      lastPixelColor = 0;
       resetPixelGridVisuals();
       updatePixelToolButtons();
     }
@@ -3536,6 +3553,11 @@
     }
     sendRouletteMessage({ title, items });
     setComposerDrawer(null);
+  });
+
+  pixelPenBtn.addEventListener("click", () => {
+    activePixelColor = lastPixelColor;
+    updatePixelToolButtons();
   });
 
   pixelEraserBtn.addEventListener("click", () => {
@@ -3871,3 +3893,6 @@
     if (ready) window.SoundwichLoader?.hide();
   });
 })();
+
+
+
