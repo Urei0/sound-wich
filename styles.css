@@ -1,3 +1,10 @@
+
+
+
+
+
+
+
 :root {
   --bg-page: #f8fafc;
   --bg-surface: #ffffff;
@@ -5265,3 +5272,138 @@ button {
   .pixel-tool-button,
   .pixel-send-btn { width: 42px; height: 42px; }
 }
+
+
+/* v4: separate drawing tools from the destructive clear action. */
+.pixel-tools {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+}
+
+.pixel-tools .pixel-tool-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.pixel-tools .pixel-tool-button,
+.pixel-clear-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: 0 0 46px;
+  width: 46px;
+  height: 46px;
+  padding: 0;
+  border: 1px solid rgba(100, 116, 139, 0.24);
+  border-radius: 14px;
+  color: var(--text-main);
+  background: rgba(255, 255, 255, 0.94);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.96),
+    0 2px 7px rgba(15, 23, 42, 0.07);
+  transition:
+    color 150ms ease,
+    background-color 150ms ease,
+    border-color 150ms ease,
+    box-shadow 150ms ease,
+    transform 150ms ease;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+.pixel-tools .pixel-tool-button svg,
+.pixel-clear-button svg {
+  width: 21px;
+  height: 21px;
+}
+
+.pixel-tools .pixel-tool-button:hover,
+.pixel-clear-button:hover {
+  transform: translateY(-1px);
+  border-color: var(--border-strong);
+}
+
+.pixel-tools .pixel-tool-button:active,
+.pixel-clear-button:active {
+  transform: scale(0.96);
+}
+
+.pixel-tools .pixel-tool-button.is-active {
+  color: var(--accent);
+  background: var(--accent-soft-strong);
+  border-color: color-mix(in srgb, var(--accent) 62%, white);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.78),
+    0 0 0 2px var(--accent-soft);
+}
+
+.pixel-tool-divider {
+  width: 1px;
+  height: 29px;
+  flex: 0 0 1px;
+  background: var(--border-strong);
+  opacity: 0.72;
+}
+
+.pixel-clear-button {
+  color: #b45353;
+  background: rgba(255, 250, 250, 0.96);
+  border-color: rgba(180, 83, 83, 0.2);
+}
+
+.pixel-clear-button:hover {
+  color: #9f3434;
+  background: rgba(254, 242, 242, 0.98);
+  border-color: rgba(180, 83, 83, 0.4);
+}
+
+.pixel-tools .pixel-tool-button:focus-visible,
+.pixel-clear-button:focus-visible {
+  outline: 3px solid var(--accent-soft-strong);
+  outline-offset: 2px;
+}
+
+@media (max-width: 768px) {
+  .pixel-tools {
+    grid-area: tools;
+    gap: 9px;
+  }
+
+  .pixel-tools .pixel-tool-row {
+    gap: 7px;
+  }
+
+  .pixel-tools .pixel-tool-button,
+  .pixel-clear-button {
+    flex-basis: 44px;
+    width: 44px;
+    height: 44px;
+    border-radius: 13px;
+  }
+}
+
+@media (max-width: 380px) {
+  .pixel-tools {
+    gap: 7px;
+  }
+
+  .pixel-tools .pixel-tool-button,
+  .pixel-clear-button {
+    flex-basis: 41px;
+    width: 41px;
+    height: 41px;
+    border-radius: 12px;
+  }
+}
+
+
+/* Built-in phone preview on desktop: keep the entire tool group in its grid slot. */
+.viewport-stage[data-device="mobile"] .pixel-tools {
+  grid-area: tools;
+}
+
+
+
