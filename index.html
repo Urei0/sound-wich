@@ -26,19 +26,19 @@
   <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
     <filter id="lg-refract-alarm" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage id="lg-map-alarm" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="36" xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
     </filter>
     <filter id="lg-refract-header" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage id="lg-map-header" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="36" xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
     </filter>
     <filter id="lg-refract-menu" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage id="lg-map-menu" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
     </filter>
     <filter id="lg-refract-chooser" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage id="lg-map-chooser" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
     </filter>
   </svg>
 
@@ -519,25 +519,54 @@
             </div>
           </div>
 
-          <!-- インライン8x8ドット絵作成バー -->
+          <!-- 8×8 Pixel editor -->
           <div class="accordion-wrap composer-drawer-wrap" id="pixelArtDrawerWrap" aria-hidden="true">
             <div class="accordion-inner">
               <form class="pixel-inline-drawer" id="pixelArtForm">
                 <div class="inline-drawer-head">
-                  <span class="inline-drawer-title">ドット絵作成</span>
-                  <button type="button" class="text-close-btn" id="closePixelArtDrawerBtn" aria-label="閉じる">✕</button>
+                  <div class="inline-drawer-title pixel-drawer-title" aria-label="ドット絵作成">
+                    <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <rect x="3.5" y="3.5" width="5" height="5" rx="1"></rect>
+                      <rect x="10" y="3.5" width="5" height="5" rx="1"></rect>
+                      <rect x="16.5" y="3.5" width="4" height="5" rx="1"></rect>
+                      <rect x="3.5" y="10" width="5" height="5" rx="1"></rect>
+                      <rect x="10" y="10" width="5" height="5" rx="1"></rect>
+                      <rect x="10" y="16.5" width="5" height="4" rx="1"></rect>
+                      <rect x="16.5" y="16.5" width="4" height="4" rx="1"></rect>
+                    </svg>
+                    <span>8×8</span>
+                  </div>
+                  <button type="button" class="text-close-btn pixel-close-btn" id="closePixelArtDrawerBtn" aria-label="閉じる" title="閉じる">
+                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                      <path d="m6 6 12 12M18 6 6 18"></path>
+                    </svg>
+                  </button>
                 </div>
                 <div class="pixel-editor-layout">
-                  <div class="pixel-editor-grid" id="pixelEditorGrid" aria-label="8x8ドット絵キャンバス"></div>
+                  <div class="pixel-editor-grid" id="pixelEditorGrid" aria-label="8×8ピクセルキャンバス"></div>
                   <div class="pixel-editor-controls">
-                    <div class="pixel-palette" id="pixelPalette" aria-label="パレット"></div>
-                    <div class="pixel-tool-row">
-                      <button type="button" class="btn btn-secondary btn-sm" id="pixelEraserBtn">消しゴム</button>
-                      <button type="button" class="btn btn-ghost btn-sm" id="pixelClearBtn">全消去</button>
+                    <div class="pixel-palette" id="pixelPalette" aria-label="カラーパレット"></div>
+                    <div class="pixel-tool-row" role="group" aria-label="描画ツール">
+                      <button type="button" class="pixel-tool-button" id="pixelEraserBtn" aria-label="消しゴム" title="消しゴム" aria-pressed="false">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="m7.2 20.2-3.4-3.4a2.4 2.4 0 0 1 0-3.4l8.1-8.1a2.4 2.4 0 0 1 3.4 0l5.9 5.9a2.4 2.4 0 0 1 0 3.4l-5.6 5.6H7.2Z"></path>
+                          <path d="m8.2 9.7 6.1 6.1M12.7 20.2l4.2-4.2"></path>
+                        </svg>
+                      </button>
+                      <button type="button" class="pixel-tool-button" id="pixelClearBtn" aria-label="全部消す" title="全部消す">
+                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"></path>
+                          <path d="M10 11v5M14 11v5"></path>
+                        </svg>
+                      </button>
                     </div>
-                    <input type="text" id="pixelArtCaptionInput" class="field-input" maxlength="100" placeholder="題名（任意）">
-                    <div class="inline-actions-end">
-                      <button type="submit" class="btn btn-primary btn-sm">送信</button>
+                    <input type="text" id="pixelArtCaptionInput" class="field-input" maxlength="100" placeholder="タイトル" aria-label="タイトル（任意）">
+                    <div class="inline-actions-end pixel-submit-row">
+                      <button type="submit" class="pixel-send-btn" aria-label="送信" title="送信">
+                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                          <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"></path>
+                        </svg>
+                      </button>
                     </div>
                   </div>
                 </div>
@@ -609,7 +638,7 @@
                 </span>
                 <span>ルーレット</span>
               </button>
-              <button type="button" class="composer-menu-item" id="openPixelArtDrawerBtn" role="menuitem">
+              <button type="button" class="composer-menu-item" id="openPixelArtDrawerBtn" role="menuitem" aria-label="ピクセルを作成" title="ピクセルを作成">
                 <span class="composer-menu-icon is-pixel">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <rect x="4" y="4" width="6" height="6"></rect>
@@ -618,7 +647,7 @@
                     <rect x="14" y="14" width="6" height="6"></rect>
                   </svg>
                 </span>
-                <span>ドット絵 </span>
+                <span>ピクセル</span>
               </button>
             </div>
 
