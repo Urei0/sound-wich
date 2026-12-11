@@ -5034,3 +5034,234 @@ button {
     height: 40px;
   }
 }
+
+
+/* =========================================================
+   v3: Pixel editor final layout lock
+   Explicit selectors prevent old circular swatch rules from winning.
+   Mobile is keyed to both viewport width and the app's device preview.
+   ========================================================= */
+#pixelPalette.pixel-palette {
+  display: grid !important;
+  grid-template-columns: repeat(4, 42px) !important;
+  grid-auto-rows: 42px;
+  gap: 10px !important;
+  align-content: start;
+  justify-content: start;
+  width: max-content;
+  max-width: 100%;
+}
+
+#pixelPalette.pixel-palette > .pixel-color-btn {
+  -webkit-appearance: none !important;
+  appearance: none !important;
+  display: block !important;
+  box-sizing: border-box !important;
+  width: 42px !important;
+  min-width: 42px !important;
+  max-width: 42px !important;
+  height: 42px !important;
+  min-height: 42px !important;
+  max-height: 42px !important;
+  aspect-ratio: 1 / 1;
+  padding: 0 !important;
+  border: 2px solid rgba(255, 255, 255, 0.98) !important;
+  border-radius: 9px !important;
+  outline: 1px solid rgba(15, 23, 42, 0.2);
+  box-shadow: 0 2px 7px rgba(15, 23, 42, 0.14);
+  cursor: pointer;
+  transform: none !important;
+}
+
+#pixelPalette.pixel-palette > .pixel-color-btn.is-active {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.98),
+    0 4px 12px rgba(15, 23, 42, 0.18);
+}
+
+.pixel-inline-drawer {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.pixel-drawer-title {
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.pixel-editor-layout {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  grid-template-columns: minmax(250px, 340px) minmax(180px, 1fr);
+  gap: 20px;
+  align-items: start;
+}
+
+#pixelEditorGrid.pixel-editor-grid {
+  box-sizing: border-box;
+  width: min(100%, 340px);
+  max-width: 340px;
+  aspect-ratio: 1 / 1;
+  height: auto;
+  justify-self: start;
+  flex: none;
+}
+
+.pixel-editor-controls {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+}
+
+.pixel-tool-button,
+.pixel-send-btn {
+  flex: 0 0 auto;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+
+/* The built-in mobile preview can be used inside a wide desktop window,
+   so don't rely on @media alone to activate the phone layout. */
+.viewport-stage[data-device="mobile"] .pixel-editor-layout {
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: stretch;
+  gap: 14px;
+}
+
+.viewport-stage[data-device="mobile"] #pixelEditorGrid.pixel-editor-grid {
+  width: min(100%, 420px);
+  max-width: 420px;
+  justify-self: center;
+}
+
+.viewport-stage[data-device="mobile"] .pixel-editor-controls {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  grid-template-areas:
+    "palette palette palette"
+    "tools caption send";
+  align-items: center;
+  column-gap: 10px;
+  row-gap: 12px;
+  width: 100%;
+}
+
+.viewport-stage[data-device="mobile"] #pixelPalette.pixel-palette {
+  grid-area: palette;
+  grid-template-columns: repeat(4, 42px) !important;
+  grid-auto-rows: 42px;
+}
+
+.viewport-stage[data-device="mobile"] .pixel-tool-row {
+  grid-area: tools;
+  gap: 8px;
+}
+
+.viewport-stage[data-device="mobile"] .pixel-inline-drawer .field-input {
+  grid-area: caption;
+  width: 100%;
+  min-width: 0;
+  height: 46px;
+  min-height: 46px;
+  font-size: 16px;
+}
+
+.viewport-stage[data-device="mobile"] .pixel-submit-row {
+  grid-area: send;
+  margin: 0;
+}
+
+.viewport-stage[data-device="mobile"] .pixel-tool-button,
+.viewport-stage[data-device="mobile"] .pixel-send-btn {
+  width: 46px;
+  height: 46px;
+}
+
+/* Actual narrow screens: use the available width, then stack every control. */
+@media (max-width: 768px) {
+  .pixel-inline-drawer {
+    gap: 13px;
+    padding: 12px 12px calc(14px + env(safe-area-inset-bottom, 0px));
+  }
+
+  .pixel-editor-layout {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 14px;
+  }
+
+  #pixelEditorGrid.pixel-editor-grid {
+    width: min(100%, 420px);
+    max-width: 420px;
+    justify-self: center;
+  }
+
+  .pixel-editor-controls {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas:
+      "palette palette palette"
+      "tools caption send";
+    align-items: center;
+    column-gap: 9px;
+    row-gap: 12px;
+  }
+
+  #pixelPalette.pixel-palette {
+    grid-area: palette;
+    grid-template-columns: repeat(4, 42px) !important;
+    grid-auto-rows: 42px;
+    gap: 9px !important;
+  }
+
+  .pixel-tool-row { grid-area: tools; gap: 7px; }
+  .pixel-inline-drawer .field-input {
+    grid-area: caption;
+    width: 100%;
+    min-width: 0;
+    height: 46px;
+    min-height: 46px;
+    font-size: 16px;
+  }
+  .pixel-submit-row { grid-area: send; margin: 0; }
+  .pixel-tool-button,
+  .pixel-send-btn { width: 46px; height: 46px; }
+
+  .composer-drawer-wrap.is-open .accordion-inner {
+    max-height: min(76dvh, 720px);
+    overflow-x: hidden;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+}
+
+@media (max-width: 380px) {
+  #pixelEditorGrid.pixel-editor-grid {
+    width: min(100%, 340px);
+  }
+
+  #pixelPalette.pixel-palette,
+  .viewport-stage[data-device="mobile"] #pixelPalette.pixel-palette,
+  .viewport-stage[data-device="auto"] #pixelPalette.pixel-palette {
+    grid-template-columns: repeat(4, 38px) !important;
+    grid-auto-rows: 38px;
+    gap: 8px !important;
+  }
+
+  #pixelPalette.pixel-palette > .pixel-color-btn {
+    width: 38px !important;
+    min-width: 38px !important;
+    max-width: 38px !important;
+    height: 38px !important;
+    min-height: 38px !important;
+    max-height: 38px !important;
+  }
+
+  .pixel-tool-button,
+  .pixel-send-btn { width: 42px; height: 42px; }
+}
