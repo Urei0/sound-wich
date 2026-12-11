@@ -1392,9 +1392,39 @@
     const members = (room.members || []).filter((member) => member.id !== CURRENT_USER_ID)
       .filter((member) => !queryText || String(member.name || "").toLocaleLowerCase().includes(queryText) || String(member.id || "").toLocaleLowerCase().includes(queryText))
       .slice(0, 8);
-    if (!members.length) { hideMentionSuggestions(); return; }
+    // 「@」だけ、または「@g」「@gem」「@ジェミニ」などでGemini候補も表示する
+    const showGemini = !queryText || "gemini".startsWith(queryText) || "gemeni".startsWith(queryText) || "ジェミニ".startsWith(queryText);
+    if (!members.length && !showGemini) { hideMentionSuggestions(); return; }
     activeMentionMatch = candidate;
     mentionSuggestionsEl.innerHTML = "";
+    if (showGemini) {
+      const geminiButton = document.createElement("button");
+      geminiButton.type = "button";
+      geminiButton.className = "mention-suggestion-item mention-suggestion-gemini";
+      geminiButton.setAttribute("role", "option");
+      const geminiAvatar = document.createElement("span");
+      geminiAvatar.className = "mention-suggestion-avatar mention-suggestion-avatar-gemini";
+      geminiAvatar.appendChild(createGeminiIconElement());
+      const geminiLabel = document.createElement("span");
+      geminiLabel.className = "mention-suggestion-label";
+      geminiLabel.textContent = "Gemini";
+      const geminiNote = document.createElement("small");
+      geminiNote.textContent = "AIに質問";
+      geminiButton.append(geminiAvatar, geminiLabel, geminiNote);
+      // mousedownでpreventDefaultし、入力欄のblurで候補が先に消えるのを防ぐ
+      geminiButton.addEventListener("mousedown", (event) => event.preventDefault());
+      geminiButton.addEventListener("click", () => {
+        const current = activeMentionMatch;
+        if (!current) return;
+        const mentionText = "@Gemini ";
+        chatInput.value = chatInput.value.slice(0, current.start) + mentionText + chatInput.value.slice(current.end);
+        const cursor = current.start + mentionText.length;
+        chatInput.focus();
+        chatInput.setSelectionRange(cursor, cursor);
+        hideMentionSuggestions();
+      });
+      mentionSuggestionsEl.appendChild(geminiButton);
+    }
     members.forEach((member) => {
       const button = document.createElement("button");
       button.type = "button";
@@ -1655,6 +1685,34 @@
       el.style.backgroundColor = color || AVATAR_COLORS[0];
       el.textContent = (name || "名").trim().slice(0, 1);
     }
+  }
+
+  // Geminiアイコン（白い円＋提供SVGの青→紫→ピンクのグラデーションのスパーク）。
+  // 回転・拡大アニメーションは styles.css の .gemini-icon__star で行う。
+  // グラデーションIDは複数アイコンが同時に存在しても衝突しないよう連番にする。
+  let geminiIconSeq = 0;
+  function createGeminiIconElement(extraClass = "") {
+    const gradId = `geminiGrad${++geminiIconSeq}`;
+    const wrapper = document.createElement("span");
+    wrapper.className = `gemini-icon ${extraClass}`.trim();
+    wrapper.setAttribute("role", "img");
+    wrapper.setAttribute("aria-label", "Gemini");
+    // 提供されたGemini SVG(viewBox 24x24)のパスとグラデーションをそのまま使用。
+    // 白い円(32x32)の中央に円直径の58%で配置し、回転/拡大は内側の <g> にCSSで適用する。
+    // 外側の <g transform> は配置用、内側の .gemini-icon__star は CSS アニメーション用(属性transformと干渉しないよう分離)。
+    wrapper.innerHTML =
+      `<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
+        `<circle cx="16" cy="16" r="16" fill="#ffffff"/>` +
+        `<g transform="translate(16 16) scale(0.7733) translate(-12 -12)">` +
+          `<defs><linearGradient id="${gradId}" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">` +
+            `<stop offset="0%" stop-color="#4285F4"/><stop offset="50%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/>` +
+          `</linearGradient></defs>` +
+          `<g class="gemini-icon__star">` +
+            `<path d="M12 1C12 7.07513 16.9249 12 23 12C16.9249 12 12 16.9249 12 23C12 16.9249 7.07513 12 1 12C7.07513 12 12 7.07513 12 1Z" fill="url(#${gradId})"/>` +
+          `</g>` +
+        `</g>` +
+      `</svg>`;
+    return wrapper;
   }
 
   function closeUserProfileDialog() {
@@ -2067,8 +2125,9 @@
           renderAvatarElement(senderAvatar, senderProfile);
         } else {
           senderAvatar.className = "avatar message-sender-avatar assistant-message-avatar";
-          senderAvatar.textContent = "G";
+          senderAvatar.title = "Gemini";
           senderAvatar.setAttribute("aria-label", "Geminiの回答");
+          senderAvatar.appendChild(createGeminiIconElement());
         }
 
         const bodyCol = document.createElement("div");
@@ -2326,7 +2385,7 @@
       layout.className = "message-other-layout";
       const avatar = document.createElement("span");
       avatar.className = "avatar message-sender-avatar assistant-message-avatar";
-      avatar.textContent = "G";
+      avatar.appendChild(createGeminiIconElement());
       const bubble = document.createElement("div");
       bubble.className = "bubble gemini-pending-bubble";
       bubble.textContent = "Geminiが考えています…";
@@ -2773,10 +2832,11 @@
     return (match[1] || "このルームの直近の会話を要約してください。").trim();
   }
 
-  async function requestGeminiForCurrentRoom(promptText) {
+  async function requestGeminiForCurrentRoom(promptText, questionText) {
     const roomId = state.selectedRoomId;
     const room = state.rooms.find((item) => item.id === roomId);
-    if (!room) return;
+    if (!room) return false;
+    // 履歴は「今回の質問を投稿する前」に作る（質問が履歴と promptText の両方に入って二重送信されるのを防ぐ）
     const history = (state.messagesByRoom[roomId] || []).filter((item) => normalizeMessageText(item.text) && item.type !== "system")
       .slice(-30).map((item) => ({ name: item.senderName || (item.senderType === "assistant" ? "Gemini" : "ユーザー"), text: item.text }));
     const accepted = confirm(`Geminiに質問します。
@@ -2787,6 +2847,9 @@
 
 続行しますか？`);
     if (!accepted) return false;
+    // 質問を通常のチャットメッセージとして投稿・保存する（既存の sendMessage → BACKEND.saveMessage を再利用）
+    const posted = await sendMessage({ text: questionText });
+    if (!posted) return false; // 送信失敗時は sendMessage 側でアラート済み。入力内容は残す。
     geminiPendingRoomIds.add(roomId);
     renderChatPane();
     scrollChatToBottom();
@@ -2811,12 +2874,12 @@
     const imageList = (Array.isArray(images) && images.length > 0 ? images : image ? [image] : [])
       .filter(Boolean)
       .slice(0, MAX_CHAT_IMAGES);
-    if (!trimmed && imageList.length === 0) return;
+    if (!trimmed && imageList.length === 0) return false;
 
     const roomId = state.selectedRoomId;
     if (!roomId) {
       alert("先にトークルームを作成するか、トークIDで参加してください。");
-      return;
+      return false;
     }
     if (!state.messagesByRoom[roomId]) {
       state.messagesByRoom[roomId] = [];
@@ -2872,11 +2935,13 @@
         messageId: msgId
       } : null);
       Object.assign(created, saved);
+      return true;
     } catch (error) {
       state.messagesByRoom[roomId] = state.messagesByRoom[roomId].filter((m) => m.id !== msgId);
       if (alarmInfo) state.alarmsByRoom[roomId] = (state.alarmsByRoom[roomId] || []).filter((a) => a.id !== alarmInfo.id);
       renderChatPane();
       alert(`送信できませんでした: ${error.message}`);
+      return false;
     }
   }
 
@@ -3937,7 +4002,7 @@
       if (sendButton) sendButton.disabled = true;
       chatInput.disabled = true;
       try {
-        const accepted = await requestGeminiForCurrentRoom(geminiPrompt);
+        const accepted = await requestGeminiForCurrentRoom(geminiPrompt, textVal);
         if (accepted) chatInput.value = "";
       } finally {
         chatInput.disabled = false;
