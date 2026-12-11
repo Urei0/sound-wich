@@ -15,3 +15,8 @@ window.SOUNDWICH_CLOUDINARY_CONFIG = {
   cloudName: "fdm2demk",
   uploadPreset: "soundwich-upload"
 };
+
+
+// Cloudflare Worker endpoint (after publishing, paste the https://...workers.dev URL here).
+// This is a public endpoint URL, NOT an API key. Never put GEMINI_API_KEY in this file.
+window.SOUNDWICH_GEMINI_WORKER_URL = "";

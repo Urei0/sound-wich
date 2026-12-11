@@ -44,10 +44,36 @@ service cloud.firestore {
       allow get: if signedIn();
       allow list: if false;
       allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
-      allow update: if isRoomMember(roomId)
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'memberCount', 'commentCount', 'lastActivityAtMs', 'name', 'bgImage', 'updatedAtMs'
-        ]);
+      allow update: if isRoomMember(roomId) && (
+        // Room name/background edits are restricted to the existing fields.
+        (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'bgImage', 'updatedAtMs'])
+          && request.resource.data.name is string
+          && request.resource.data.name.size() <= 40
+          && request.resource.data.bgImage is string
+        )
+        // Joining/inviting and leaving may change the member count by exactly one.
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['memberCount'])
+          && resource.data.memberCount is number
+          && request.resource.data.memberCount is number
+          && (
+            request.resource.data.memberCount == resource.data.memberCount + 1
+            || request.resource.data.memberCount == resource.data.memberCount - 1
+          )
+        )
+        // Creating/deleting a message changes the comment count by exactly one.
+        || (
+          request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'lastActivityAtMs'])
+          && resource.data.commentCount is number
+          && request.resource.data.commentCount is number
+          && (
+            request.resource.data.commentCount == resource.data.commentCount + 1
+            || request.resource.data.commentCount == resource.data.commentCount - 1
+          )
+          && request.resource.data.lastActivityAtMs is number
+        )
+      );
       allow delete: if false;
 
       match /members/{memberUid} {
@@ -59,7 +85,9 @@ service cloud.firestore {
         allow update: if signedIn() && request.auth.uid == memberUid
           && request.resource.data.uid == memberUid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'name', 'bio', 'color', 'image']);
-        allow delete: if false;
+        // A user can remove only their own membership document when leaving a room.
+        allow delete: if signedIn() && request.auth.uid == memberUid
+          && resource.data.uid == request.auth.uid;
       }
 
       match /messages/{messageId} {
@@ -68,7 +96,16 @@ service cloud.firestore {
           && request.resource.data.senderUid == request.auth.uid;
         allow update: if isRoomMember(roomId)
           && request.resource.data.senderUid == resource.data.senderUid
-          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'poll', 'readBy']);
+          && (
+            (
+              resource.data.senderUid == request.auth.uid
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['text', 'edited', 'editedAtMs'])
+              && request.resource.data.text is string
+              && request.resource.data.text.size() <= 4000
+              && request.resource.data.edited == true
+            )
+            || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'poll', 'readBy'])
+          );
         allow delete: if isRoomMember(roomId)
           && resource.data.senderUid == request.auth.uid;
       }

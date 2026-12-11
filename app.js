@@ -504,6 +504,8 @@
   let pendingDraftImages = [];
   let imageViewerState = { images: [], index: 0 };
   let mobileActionState = null;
+  const geminiPendingRoomIds = new Set();
+  let activeMentionMatch = null;
   let suppressNextBubbleClickUntil = 0;
   let wasMobileKeyboardOpen = false;
   let glassRafId = 0;
@@ -537,6 +539,8 @@
   const roomOptionsStep = document.getElementById("roomOptionsStep");
   const roomStepNameLabel = document.getElementById("roomStepNameLabel");
   const roomStepBackBtn = document.getElementById("roomStepBackBtn");
+  const roomBgDetails = document.querySelector(".room-bg-details");
+  const roomBgSummary = roomBgDetails ? roomBgDetails.querySelector("summary") : null;
   const roomTalkIdDisplay = document.getElementById("roomTalkIdDisplay");
   const regenRoomIdBtn = document.getElementById("regenRoomIdBtn");
   const copyRoomIdBtn = document.getElementById("copyRoomIdBtn");
@@ -629,6 +633,7 @@
   const imageDraftCount = document.getElementById("imageDraftCount");
   const chatForm = document.getElementById("chatForm");
   const chatInput = document.getElementById("chatInput");
+  const mentionSuggestionsEl = document.getElementById("mentionSuggestions");
   const chatImageInput = document.getElementById("chatImageInput");
   const openPollModalBtn = document.getElementById("openPollModalBtn");
   const openAlarmDrawerBtn = document.getElementById("openAlarmDrawerBtn");
@@ -1312,6 +1317,114 @@
     return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
   }
 
+  // 投稿本文はHTMLとして挿入せず、<b>...</b> / **...** のみ安全に太字化する。
+  // URLと@メンションもDOM要素として組み立てるため、任意HTMLは実行されない。
+  function appendMessageInlineTokens(container, value, room) {
+    const text = String(value || "");
+    const tokenRegex = /(https?:\/\/[^\s<>"'「」『』（）()]+|@[\p{L}\p{N}_-]+)/gu;
+    let lastIndex = 0;
+    let match;
+    while ((match = tokenRegex.exec(text)) !== null) {
+      if (match.index > lastIndex) container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
+      const token = match[0];
+      if (/^https?:\/\//i.test(token)) {
+        let rawUrl = token;
+        let trailing = "";
+        const trailMatch = rawUrl.match(/[。、.,!?！？]+$/);
+        if (trailMatch) { trailing = trailMatch[0]; rawUrl = rawUrl.slice(0, -trailing.length); }
+        const link = document.createElement("a");
+        link.className = "chat-link";
+        link.href = rawUrl;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = rawUrl;
+        container.appendChild(link);
+        if (trailing) container.appendChild(document.createTextNode(trailing));
+      } else {
+        const mention = document.createElement("span");
+        mention.className = "message-mention";
+        mention.textContent = token;
+        const member = (room?.members || []).find((m) => m.name === token.slice(1) || m.id === token.slice(1));
+        if (member) mention.title = `${member.name} (${member.id})`;
+        container.appendChild(mention);
+      }
+      lastIndex = tokenRegex.lastIndex;
+    }
+    if (lastIndex < text.length) container.appendChild(document.createTextNode(text.slice(lastIndex)));
+  }
+
+  function appendFormattedMessageText(container, value, room) {
+    const text = String(value || "");
+    const formatRegex = /<b>([\s\S]*?)<\/b>|\*\*([\s\S]+?)\*\*/gi;
+    let lastIndex = 0;
+    let match;
+    while ((match = formatRegex.exec(text)) !== null) {
+      if (match.index > lastIndex) appendMessageInlineTokens(container, text.slice(lastIndex, match.index), room);
+      const strong = document.createElement("strong");
+      strong.className = "message-bold";
+      appendMessageInlineTokens(strong, match[1] ?? match[2] ?? "", room);
+      container.appendChild(strong);
+      lastIndex = formatRegex.lastIndex;
+    }
+    if (lastIndex < text.length) appendMessageInlineTokens(container, text.slice(lastIndex), room);
+  }
+
+  function getMentionCandidate() {
+    const caret = chatInput.selectionStart ?? chatInput.value.length;
+    const before = chatInput.value.slice(0, caret);
+    const match = before.match(/(^|\s)@([^\s@]*)$/u);
+    if (!match) return null;
+    const atStart = caret - match[0].length + match[1].length;
+    return { query: match[2], start: atStart, end: caret };
+  }
+
+  function hideMentionSuggestions() {
+    if (mentionSuggestionsEl) mentionSuggestionsEl.hidden = true;
+    activeMentionMatch = null;
+  }
+
+  function updateMentionSuggestions() {
+    if (!mentionSuggestionsEl) return;
+    const candidate = getMentionCandidate();
+    const room = state.rooms.find((item) => item.id === state.selectedRoomId);
+    if (!candidate || !room) { hideMentionSuggestions(); return; }
+    const queryText = candidate.query.toLocaleLowerCase();
+    const members = (room.members || []).filter((member) => member.id !== CURRENT_USER_ID)
+      .filter((member) => !queryText || String(member.name || "").toLocaleLowerCase().includes(queryText) || String(member.id || "").toLocaleLowerCase().includes(queryText))
+      .slice(0, 8);
+    if (!members.length) { hideMentionSuggestions(); return; }
+    activeMentionMatch = candidate;
+    mentionSuggestionsEl.innerHTML = "";
+    members.forEach((member) => {
+      const button = document.createElement("button");
+      button.type = "button";
+      button.className = "mention-suggestion-item";
+      button.setAttribute("role", "option");
+      const avatar = document.createElement("span");
+      avatar.className = "mention-suggestion-avatar";
+      renderAvatarElement(avatar, { name: member.name, color: member.color, image: member.image });
+      const label = document.createElement("span");
+      label.className = "mention-suggestion-label";
+      label.textContent = member.name || member.id;
+      const id = document.createElement("small");
+      id.textContent = member.id || "";
+      button.append(avatar, label, id);
+      button.addEventListener("click", () => {
+        const current = activeMentionMatch;
+        if (!current) return;
+        const mentionText = `@${member.name || member.id} `;
+        chatInput.value = chatInput.value.slice(0, current.start) + mentionText + chatInput.value.slice(current.end);
+        const cursor = current.start + mentionText.length;
+        chatInput.focus();
+        chatInput.setSelectionRange(cursor, cursor);
+        hideMentionSuggestions();
+      });
+      mentionSuggestionsEl.appendChild(button);
+    });
+    mentionSuggestionsEl.hidden = false;
+  }
+
+
   // 日時・やることのテキスト解析（アラーム自動登録用）
   function parseAlarmFromText(text, now = new Date()) {
     const trimmed = normalizeMessageText(text);
@@ -1924,7 +2037,9 @@
       // 空白コメントは描画・いいねの対象外にする
       if (!hasMessageContent(msg)) return;
 
-      const isMe = msg.senderId ? msg.senderId === CURRENT_USER_ID : Boolean(msg.isMe);
+      const isAssistant = msg.senderType === "assistant" || msg.type === "assistant";
+      const isMe = !isAssistant && (msg.senderId ? msg.senderId === CURRENT_USER_ID : Boolean(msg.isMe));
+      const canManageMessage = !isAssistant && Boolean(msg.senderUid && msg.senderUid === window.SoundwichAuth.uid);
       const originalSenderName = msg.senderName || msg.sender || "ユーザー";
       const senderProfile = resolveMessageSenderProfile(msg, originalSenderName, room);
       const senderName = senderProfile.name || originalSenderName;
@@ -1933,7 +2048,7 @@
       const msgType = msg.type || (msg.poll ? "poll" : msgImages.length > 0 ? "image" : "text");
 
       const row = document.createElement("div");
-      row.className = "message-row " + (isMe ? "is-me" : "is-other");
+      row.className = "message-row " + (isAssistant ? "is-assistant" : isMe ? "is-me" : "is-other");
       row.dataset.msgId = msg.id;
 
       let bodyTarget = row;
@@ -1941,14 +2056,20 @@
         const otherLayout = document.createElement("div");
         otherLayout.className = "message-other-layout";
 
-        const senderAvatar = document.createElement("button");
-        senderAvatar.type = "button";
-        senderAvatar.className = "avatar message-sender-avatar is-profile-trigger";
-        senderAvatar.title = `${senderName}のプロフィールを表示`;
-        senderAvatar.setAttribute("aria-label", `${senderName}のプロフィールを表示`);
-        senderAvatar.setAttribute("aria-haspopup", "dialog");
-        senderAvatar.dataset.publicUserId = msg.senderId || "";
-        renderAvatarElement(senderAvatar, senderProfile);
+        const senderAvatar = document.createElement(isAssistant ? "span" : "button");
+        if (!isAssistant) {
+          senderAvatar.type = "button";
+          senderAvatar.className = "avatar message-sender-avatar is-profile-trigger";
+          senderAvatar.title = `${senderName}のプロフィールを表示`;
+          senderAvatar.setAttribute("aria-label", `${senderName}のプロフィールを表示`);
+          senderAvatar.setAttribute("aria-haspopup", "dialog");
+          senderAvatar.dataset.publicUserId = msg.senderId || "";
+          renderAvatarElement(senderAvatar, senderProfile);
+        } else {
+          senderAvatar.className = "avatar message-sender-avatar assistant-message-avatar";
+          senderAvatar.textContent = "G";
+          senderAvatar.setAttribute("aria-label", "Geminiの回答");
+        }
 
         const bodyCol = document.createElement("div");
         bodyCol.className = "message-body-col";
@@ -1959,7 +2080,7 @@
         bodyTarget = bodyCol;
       }
 
-      if (!isMe && room.memberCount > 2) {
+      if (isAssistant || (!isMe && room.memberCount > 2)) {
         const senderEl = document.createElement("div");
         senderEl.className = "message-sender";
         senderEl.textContent = senderName;
@@ -2009,7 +2130,7 @@
 
           const textNode = document.createElement("div");
           textNode.className = "msg-text-body";
-          appendTextWithLinks(textNode, displayText);
+          appendFormattedMessageText(textNode, displayText, room);
           bubble.appendChild(textNode);
 
           if (isLongText) {
@@ -2102,6 +2223,25 @@
       replyBtn.addEventListener("click", () => setReplyTarget(msg));
       metaRow.appendChild(replyBtn);
 
+      if (canManageMessage) {
+        if (normalizeMessageText(msg.text) && msgType !== "poll") {
+          const editBtn = document.createElement("button");
+          editBtn.type = "button";
+          editBtn.className = "message-owner-action";
+          editBtn.textContent = "編集";
+          editBtn.setAttribute("aria-label", "自分のコメントを編集");
+          editBtn.addEventListener("click", () => editOwnMessage(room.id, msg));
+          metaRow.appendChild(editBtn);
+        }
+        const deleteBtn = document.createElement("button");
+        deleteBtn.type = "button";
+        deleteBtn.className = "message-owner-action is-danger";
+        deleteBtn.textContent = "削除";
+        deleteBtn.setAttribute("aria-label", "自分のコメントを削除");
+        deleteBtn.addEventListener("click", () => deleteOwnMessage(room.id, msg));
+        metaRow.appendChild(deleteBtn);
+      }
+
       const resolvedReaders = (msg.readBy || []).map((reader) => resolveReaderInfo(reader, room)).filter(Boolean);
       if (resolvedReaders.length > 0 || msgTime) {
         const receiptRow = document.createElement("div");
@@ -2146,7 +2286,7 @@
         if (msgTime) {
           const timeEl = document.createElement("span");
           timeEl.className = "message-time";
-          timeEl.textContent = msgTime;
+          timeEl.textContent = msg.edited ? `${msgTime} · 編集済み` : msgTime;
           receiptRow.appendChild(timeEl);
         }
         metaRow.appendChild(receiptRow);
@@ -2178,6 +2318,22 @@
 
       chatMessagesEl.appendChild(row);
     });
+
+    if (geminiPendingRoomIds.has(room.id)) {
+      const pending = document.createElement("div");
+      pending.className = "message-row is-assistant gemini-pending-row";
+      const layout = document.createElement("div");
+      layout.className = "message-other-layout";
+      const avatar = document.createElement("span");
+      avatar.className = "avatar message-sender-avatar assistant-message-avatar";
+      avatar.textContent = "G";
+      const bubble = document.createElement("div");
+      bubble.className = "bubble gemini-pending-bubble";
+      bubble.textContent = "Geminiが考えています…";
+      layout.append(avatar, bubble);
+      pending.appendChild(layout);
+      chatMessagesEl.appendChild(pending);
+    }
   }
 
   function getLikeStats(msg) {
@@ -2554,6 +2710,95 @@
     }
     renderChatPane();
     BACKEND.toggleLike(roomId, msgId).catch((error) => alert(`いいねを保存できませんでした: ${error.message}`));
+  }
+
+  async function editOwnMessage(roomId, msg) {
+    const nextText = prompt("コメントを編集", msg.text || "");
+    if (nextText === null) return;
+    if (!normalizeMessageText(nextText)) { alert("コメント本文を入力してください。"); return; }
+    const previous = { text: msg.text, edited: msg.edited, editedAtMs: msg.editedAtMs };
+    msg.text = nextText.trim();
+    msg.edited = true;
+    msg.editedAtMs = Date.now();
+    renderChatPane();
+    try {
+      await BACKEND.updateMessageText(roomId, msg.id, msg.text);
+    } catch (error) {
+      Object.assign(msg, previous);
+      renderChatPane();
+      alert(`コメントを編集できませんでした: ${error.message}`);
+    }
+  }
+
+  async function deleteOwnMessage(roomId, msg) {
+    if (!confirm("このコメントを削除しますか？削除すると元に戻せません。")) return;
+    const list = state.messagesByRoom[roomId] || [];
+    const previousIndex = list.findIndex((item) => item.id === msg.id);
+    if (previousIndex < 0) return;
+    list.splice(previousIndex, 1);
+    renderChatPane();
+    try {
+      await BACKEND.deleteMessage(roomId, msg.id);
+    } catch (error) {
+      list.splice(previousIndex, 0, msg);
+      renderChatPane();
+      alert(`コメントを削除できませんでした: ${error.message}`);
+    }
+  }
+
+  async function leaveCurrentRoom() {
+    const room = state.rooms.find((item) => item.id === state.selectedRoomId);
+    if (!room) return;
+    const confirmed = confirm(`「${room.name}」から退出しますか？再参加するにはトークIDが必要です。`);
+    if (!confirmed) return;
+    try {
+      await BACKEND.leaveRoom(room.id);
+      state.rooms = state.rooms.filter((item) => item.id !== room.id);
+      delete state.messagesByRoom[room.id];
+      delete state.alarmsByRoom[room.id];
+      state.selectedRoomId = state.rooms[0]?.id || "";
+      state.isMobileChatOpen = false;
+      saveState();
+      setChatDrawer(null);
+      renderRoomList();
+      renderChatPane();
+    } catch (error) {
+      alert(`ルームから退出できませんでした: ${error.message}`);
+    }
+  }
+
+  function getGeminiCommand(text) {
+    const match = String(text || "").match(/^\s*@(?:gemeni|gemini)\b(?:[\s:：,、-]+([\s\S]*))?\s*$/i);
+    if (!match) return null;
+    return (match[1] || "このルームの直近の会話を要約してください。").trim();
+  }
+
+  async function requestGeminiForCurrentRoom(promptText) {
+    const roomId = state.selectedRoomId;
+    const room = state.rooms.find((item) => item.id === roomId);
+    if (!room) return;
+    const history = (state.messagesByRoom[roomId] || []).filter((item) => normalizeMessageText(item.text) && item.type !== "system")
+      .slice(-30).map((item) => ({ name: item.senderName || (item.senderType === "assistant" ? "Gemini" : "ユーザー"), text: item.text }));
+    const accepted = confirm(`Geminiに質問します。
+
+このルームの直近最大30件のテキスト会話と、今回の質問がGoogle Geminiへ送信されます。画像そのものは送信しません。
+
+無料枠では、送信内容がGoogleのサービス改善に利用される場合があります。住所・電話番号・パスワードなどの個人情報や、他の人に送信の同意を得ていない内容は含めないでください。
+
+続行しますか？`);
+    if (!accepted) return false;
+    geminiPendingRoomIds.add(roomId);
+    renderChatPane();
+    scrollChatToBottom();
+    try {
+      await BACKEND.askGemini(roomId, promptText, history);
+    } catch (error) {
+      alert(`Geminiを利用できませんでした: ${error.message}`);
+    } finally {
+      geminiPendingRoomIds.delete(roomId);
+      renderChatPane();
+    }
+    return true;
   }
 
   function formatNowTime() {
@@ -3039,8 +3284,13 @@
     roomOptionsStep.hidden = !showOptions;
     if (showOptions) {
       roomStepNameLabel.textContent = roomNameInput.value.trim() || "新しいルーム";
+      // 2段階目では背景色・画像の選択肢を最初から開いておく。
+      if (roomBgDetails) roomBgDetails.open = true;
+      if (roomBgSummary) roomBgSummary.textContent = "背景色・画像を選ぶ";
       requestAnimationFrame(() => sidebarRoomPanel.scrollTo({ top: 0, behavior: "smooth" }));
     } else {
+      if (roomBgDetails) roomBgDetails.open = false;
+      if (roomBgSummary) roomBgSummary.textContent = "背景色・画像を選ぶ";
       roomNameNextBtn.hidden = !roomNameInput.value.trim();
       roomNameNextBtn.disabled = !roomNameInput.value.trim();
     }
@@ -3061,6 +3311,8 @@
     setAddRoomChooser(false);
     joinRoomError.hidden = true;
     roomForm.classList.remove("is-room-wizard", "is-room-wizard-name", "is-room-wizard-options");
+    sidebarRoomPanel.classList.remove("is-room-panel-compact");
+    if (roomBgDetails) roomBgDetails.open = false;
     roomNameStep.hidden = false;
     roomOptionsStep.hidden = false;
     roomNameNextBtn.hidden = true;
@@ -3104,6 +3356,7 @@
     sidebarRoomPanel.hidden = false;
 
     if ((mode === "create" || mode === "edit") && isMobileLayoutActive()) {
+      sidebarRoomPanel.classList.add("is-room-panel-compact");
       roomForm.classList.add("is-room-wizard");
       setRoomWizardStep("name");
       updateRoomNameStep();
@@ -3124,6 +3377,7 @@
     roomSidebar.classList.remove("is-panel-open");
     roomPeekDismiss.hidden = true;
     sidebarRoomPanel.hidden = true;
+    sidebarRoomPanel.classList.remove("is-room-panel-compact");
   }
 
   openAddRoomBtn.addEventListener("click", (e) => {
@@ -3640,6 +3894,8 @@
 
   openInviteBtn.addEventListener("click", () => setChatDrawer("invite"));
   editCurrentRoomBtn.addEventListener("click", () => setChatDrawer("room-edit"));
+  const leaveRoomBtn = document.getElementById("leaveRoomBtn");
+  if (leaveRoomBtn) leaveRoomBtn.addEventListener("click", leaveCurrentRoom);
   closeChatDrawerBtn1.addEventListener("click", () => setChatDrawer(null));
   closeChatDrawerBtn2.addEventListener("click", () => setChatDrawer(null));
 
@@ -3669,14 +3925,42 @@
     }, 180);
   });
 
-  chatForm.addEventListener("submit", (e) => {
+  chatForm.addEventListener("submit", async (e) => {
     e.preventDefault();
     const textVal = chatInput.value;
     const imagesToSend = pendingDraftImages.slice(0, MAX_CHAT_IMAGES);
     if (!normalizeMessageText(textVal) && imagesToSend.length === 0) return;
+    const geminiPrompt = getGeminiCommand(textVal);
+    if (geminiPrompt && imagesToSend.length === 0) {
+      hideMentionSuggestions();
+      const sendButton = chatForm.querySelector('button[type="submit"]');
+      if (sendButton) sendButton.disabled = true;
+      chatInput.disabled = true;
+      try {
+        const accepted = await requestGeminiForCurrentRoom(geminiPrompt);
+        if (accepted) chatInput.value = "";
+      } finally {
+        chatInput.disabled = false;
+        if (sendButton) sendButton.disabled = false;
+        chatInput.focus();
+      }
+      return;
+    }
     sendMessage({ text: textVal, images: imagesToSend });
     chatInput.value = "";
+    hideMentionSuggestions();
     clearDraftImages();
+  });
+
+  chatInput.addEventListener("input", updateMentionSuggestions);
+  chatInput.addEventListener("keyup", (event) => {
+    if (["ArrowUp", "ArrowDown", "Escape"].includes(event.key)) {
+      if (event.key === "Escape") hideMentionSuggestions();
+      else updateMentionSuggestions();
+    }
+  });
+  chatInput.addEventListener("blur", () => {
+    setTimeout(hideMentionSuggestions, 120);
   });
 
   chatImageInput.addEventListener("change", async (e) => {

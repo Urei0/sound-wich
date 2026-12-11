@@ -33,12 +33,12 @@ gate.className = "soundwich-auth-gate";
 gate.style.display = "none";
 gate.innerHTML = `
   <div class="soundwich-auth-card">
-    <div class="soundwich-auth-brand" role="img" aria-label="soundwith">
+    <div class="soundwich-auth-brand" role="img" aria-label="soundwich">
       <div class="soundwich-auth-mark" aria-hidden="true">
         <span class="soundwich-auth-tri soundwich-auth-tri--back"></span>
         <span class="soundwich-auth-tri soundwich-auth-tri--front"></span>
       </div>
-      <span class="soundwich-auth-brand-name">soundwith</span>
+      <span class="soundwich-auth-brand-name">soundwich</span>
     </div>
     <p class="soundwich-auth-copy">Googleアカウントでログインして、トークルームを利用できます。</p>
     <button type="button" class="soundwich-google-button" id="soundwichGoogleSignIn">
@@ -274,7 +274,7 @@ function makeBackend(db, auth, user, profile) {
         talkId: roomData.talkId || "",
         name: roomData.name,
         bgImage: roomData.bgImage || "",
-        memberCount: members.length || Number(roomData.memberCount) || 1,
+        memberCount: members.length,
         commentCount: Number(roomData.commentCount) || 0,
         members,
         pinned: Boolean(membershipData.pinned),
@@ -507,6 +507,87 @@ function makeBackend(db, auth, user, profile) {
     return { ...message, image, images: uploadedImages };
   }
 
+  async function updateMessageText(roomId, messageId, text) {
+    const safeText = String(text ?? "").trim();
+    if (!safeText) throw new Error("コメント本文を空にすることはできません。");
+    if (safeText.length > 4000) throw new Error("コメントは4000文字以内にしてください。");
+    const ref = doc(db, "rooms", roomId, "messages", messageId);
+    await updateDoc(ref, { text: safeText, edited: true, editedAtMs: Date.now() });
+    return { text: safeText, edited: true, editedAtMs: Date.now() };
+  }
+
+  async function deleteMessage(roomId, messageId) {
+    const batch = writeBatch(db);
+    batch.delete(doc(db, "rooms", roomId, "messages", messageId));
+    batch.update(roomRef(roomId), {
+      commentCount: increment(-1),
+      lastActivityAtMs: Date.now()
+    });
+    await batch.commit();
+  }
+
+  async function leaveRoom(roomId) {
+    const batch = writeBatch(db);
+    batch.delete(memberRef(roomId));
+    batch.delete(membershipRef(uid, roomId));
+    batch.update(roomRef(roomId), { memberCount: increment(-1) });
+    await batch.commit();
+  }
+
+  async function askGemini(roomId, prompt, history) {
+    const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
+    if (!workerUrl) {
+      throw new Error("Gemini Worker URLが未設定です。firebase-config.jsにCloudflare WorkerのURLを設定してください。");
+    }
+    const idToken = await user.getIdToken();
+    const response = await fetch(workerUrl, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        "Authorization": `Bearer ${idToken}`
+      },
+      body: JSON.stringify({
+        prompt: String(prompt || "このルームの直近の会話を要約してください。").slice(0, 1200),
+        history: (Array.isArray(history) ? history : []).slice(-30).map((item) => ({
+          name: String(item.name || "ユーザー").slice(0, 40),
+          text: String(item.text || "").slice(0, 1200)
+        }))
+      })
+    });
+    const payload = await response.json().catch(() => ({}));
+    if (!response.ok || !payload.answer) {
+      const message = payload.error || `Workerがエラーを返しました (HTTP ${response.status})`;
+      throw new Error(message);
+    }
+
+    const now = Date.now();
+    const messageId = `gemini_${now}_${Math.random().toString(36).slice(2, 7)}`;
+    const savedMessage = {
+      type: "assistant",
+      senderType: "assistant",
+      senderUid: uid,
+      senderId: "gemini",
+      senderName: "Gemini",
+      senderColor: "#625b73",
+      senderAvatar: "",
+      text: String(payload.answer).slice(0, 8000),
+      image: "",
+      images: [],
+      replyTo: null,
+      alarmInfo: null,
+      poll: null,
+      likes: [],
+      readBy: [],
+      createdAtMs: now,
+      createdAtLabel: new Date(now).toLocaleTimeString("ja-JP", { hour: "2-digit", minute: "2-digit" })
+    };
+    const batch = writeBatch(db);
+    batch.set(doc(db, "rooms", roomId, "messages", messageId), savedMessage);
+    batch.update(roomRef(roomId), { commentCount: increment(1), lastActivityAtMs: now });
+    await batch.commit();
+    return { id: messageId, roomId, ...savedMessage, createdAt: savedMessage.createdAtLabel };
+  }
+
   async function toggleLike(roomId, messageId) {
     const ref = doc(db, "rooms", roomId, "messages", messageId);
     await runTransaction(db, async (tx) => {
@@ -630,6 +711,10 @@ function makeBackend(db, auth, user, profile) {
     getPublicProfileById: findPublicUserById,
     inviteUser,
     saveMessage,
+    updateMessageText,
+    deleteMessage,
+    leaveRoom,
+    askGemini,
     toggleLike,
     confirmPollVote,
     setPollClosed,

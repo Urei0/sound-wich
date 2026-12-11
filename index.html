@@ -3,7 +3,22 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content">
-  <title>soundwich</title>
+  <title>soundwich - トークルーム</title>
+  <meta name="description" content="soundwichは、友だちや仲間と気軽に会話できるシンプルなトークルームです。">
+  <link rel="canonical" href="https://urei0.github.io/sound-wich/">
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="soundwich">
+  <meta property="og:title" content="soundwich - トークルーム">
+  <meta property="og:description" content="友だちや仲間とつながる、シンプルなトークルーム。">
+  <meta property="og:url" content="https://urei0.github.io/sound-wich/">
+  <meta property="og:image" content="https://urei0.github.io/sound-wich/ogp.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="soundwichのサンドウィッチロゴ">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="soundwich - トークルーム">
+  <meta name="twitter:description" content="友だちや仲間とつながる、シンプルなトークルーム。">
+  <meta name="twitter:image" content="https://urei0.github.io/sound-wich/ogp.png">
   <link rel="stylesheet" href="styles.css">
 </head>
 <body>
@@ -47,12 +62,12 @@
           <span class="profile-name" id="headerProfileName">あんみつ</span>
         </button>
 
-        <div class="brand-logo" role="img" aria-label="soundwith">
+        <div class="brand-logo" role="img" aria-label="soundwich">
           <div class="sandwich-logo" aria-hidden="true">
             <span class="tri tri--back"></span>
             <span class="tri tri--front"></span>
           </div>
-          <span class="brand-name">soundwith</span>
+          <span class="brand-name">soundwich</span>
         </div>
 
         <div class="header-right">
@@ -380,7 +395,8 @@
                   </label>
                 </div>
                 <div class="bg-preset-grid bg-preset-grid-compact" id="inlineBgPresetGrid"></div>
-                <div class="inline-actions-end">
+                <div class="inline-actions-end room-edit-actions">
+                  <button type="button" class="btn btn-danger btn-sm room-leave-btn" id="leaveRoomBtn">このルームから退出</button>
                   <button type="submit" class="btn btn-primary btn-sm">変更を保存</button>
                 </div>
               </form>
@@ -493,6 +509,7 @@
 
           <!-- 入力欄：画像 → 投票 → アラーム → メッセージ入力 → 送信 -->
           <form class="chat-composer" id="chatForm">
+            <div class="mention-suggestions" id="mentionSuggestions" role="listbox" aria-label="メンション候補" hidden></div>
             <label class="attach-btn" title="画像を送る（最大5枚・自動圧縮）">
               <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
               <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
