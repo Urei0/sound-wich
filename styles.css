@@ -1344,12 +1344,10 @@ button {
   height: 15px;
   flex-shrink: 0;
   --thumb-color: #94a3b8;
-  /* 手首（袖口）部分 */
   background: linear-gradient(var(--thumb-color), var(--thumb-color)) no-repeat left bottom / 3px 9px;
   transition: background 0.14s ease;
 }
 
-/* 手のひら（握りこぶし）部分 */
 .thumbs-up::before {
   content: "";
   position: absolute;
@@ -1362,7 +1360,6 @@ button {
   transition: background-color 0.14s ease;
 }
 
-/* 親指部分 */
 .thumbs-up::after {
   content: "";
   position: absolute;
@@ -1385,7 +1382,7 @@ button {
   --thumb-color: #2b7de9;
 }
 
-/* コメント直下のYouTube風アクション行（1つの👍ボタン＋返信＋時刻＋既読） */
+/* コメント直下のYouTube風アクション行 */
 .comment-meta-row {
   display: flex;
   align-items: center;
@@ -1841,13 +1838,11 @@ button {
   overflow: hidden;
 }
 
-/* ルームを抜けたメンバーなど、プロフィールが分からない既読は灰色の丸 */
 .read-avatar.is-left {
   background-color: #c4c9d1;
   background-image: none;
 }
 
-/* 既読アイコンをクリックするとプロフィールを表示 */
 .read-avatar.is-profile-trigger {
   cursor: pointer;
   outline-offset: 2px;
@@ -1920,7 +1915,7 @@ button {
   margin-left: 4px;
 }
 
-/* スマホ長押しアクションメニュー（いいね / 返信 / コピー：Liquid Glass） */
+/* スマホ長押しアクションメニュー（Liquid Glass） */
 .message-row.is-longpress-target .bubble {
   filter: brightness(0.96);
   box-shadow: 0 0 0 2px var(--accent-soft-strong);
@@ -1969,13 +1964,13 @@ button {
   background: transparent;
   color: var(--text-main);
   min-height: 36px;
-  padding: 6px 12px;
+  padding: 6px 10px;
   border-radius: 18px;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 600;
   display: inline-flex;
   align-items: center;
-  gap: 6px;
+  gap: 5px;
   white-space: nowrap;
   cursor: pointer;
   transition: background-color 0.12s ease, color 0.12s ease;
@@ -2001,7 +1996,7 @@ button {
   user-select: none;
 }
 
-/* インライン投票作成・アラームセットドロワー */
+/* インライン投票作成・アラーム・ルーレット・ドット絵ドロワー */
 .composer-drawer-wrap {
   background: var(--bg-surface);
   flex-shrink: 0;
@@ -2170,10 +2165,11 @@ button {
   border-top: 1px solid var(--border);
   padding: 10px 12px;
   display: flex;
-  align-items: center;
-  gap: 6px;
+  align-items: flex-end;
+  gap: 8px;
   background: var(--bg-surface);
   flex-shrink: 0;
+  position: relative;
 }
 
 .attach-btn {
@@ -2262,9 +2258,14 @@ button {
   border: 1px solid var(--border);
   background: var(--bg-subtle);
   color: var(--text-main);
-  border-radius: 999px;
-  padding: 8px 14px;
+  border-radius: 18px;
+  padding: 7px 14px;
   font-size: 14px;
+  line-height: 1.45;
+  min-height: 36px;
+  max-height: 116px;
+  resize: none;
+  overflow-y: hidden;
   outline: none;
   transition: border-color 0.15s ease, background-color 0.15s ease;
 }
@@ -2519,7 +2520,7 @@ button {
   color: var(--text-main);
 }
 
-/* 画像拡大モーダル（写真閲覧時のみ） */
+/* 画像拡大モーダル */
 .modal-backdrop {
   position: fixed;
   inset: 0;
@@ -2718,9 +2719,7 @@ button {
 }
 
 /* =========================================================
-   スマホ版レイアウト（左余白ゼロ・右からスライド・1列ヘッダー）
-   1) data-device="mobile" を選んだとき
-   2) data-device="auto" で画面幅が 768px 以下のとき
+   スマホ版レイアウト
    ========================================================= */
 .viewport-stage[data-device="mobile"] .app-main {
   display: block;
@@ -2750,7 +2749,6 @@ button {
   transform: translateX(0);
 }
 
-/* スマホチャット画面では共通ヘッダーを隠し、小見出しはグラス風にして⋯で1列ヘッダーを展開 */
 .viewport-stage[data-device="mobile"] .app-frame.is-mobile-chat .app-header {
   display: none;
 }
@@ -2926,7 +2924,6 @@ button {
   padding-top: 54px;
 }
 
-/* スマホ版のほぼすべてのドロワー・オーバーレイを Liquid Glass 化 */
 .viewport-stage[data-device="mobile"] .app-frame.is-mobile-chat .chat-inline-drawer {
   position: absolute;
   top: 58px;
@@ -3073,7 +3070,7 @@ button {
 
 .viewport-stage[data-device="mobile"] .chat-composer {
   padding: 8px 8px 12px;
-  gap: 4px;
+  gap: 6px;
 }
 
 .viewport-stage[data-device="mobile"] .attach-btn {
@@ -3382,7 +3379,6 @@ button {
     padding-top: 54px;
   }
 
-  /* スマホ実機幅でのドロワー・入力欄まわりを Liquid Glass 化 */
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-inline-drawer {
     position: absolute;
     top: 58px;
@@ -3522,7 +3518,7 @@ button {
 
   .viewport-stage[data-device="auto"] .chat-composer {
     padding: 8px 8px calc(12px + env(safe-area-inset-bottom, 0px));
-    gap: 4px;
+    gap: 6px;
   }
 
   .viewport-stage[data-device="auto"] .app-frame.is-keyboard-open .chat-composer {
@@ -3570,7 +3566,6 @@ button {
   }
 }
 
-/* タッチ端末でもホバー専用要素が操作できるように */
 @media (hover: none) {
   .room-card-edit,
   .pin-btn,
@@ -3646,36 +3641,21 @@ button {
 }
 
 @keyframes loader-spin {
-  0% {
-    transform: rotate(0deg);
-  }
-  45%, 50% {
-    transform: rotate(180deg);
-  }
-  95%, 100% {
-    transform: rotate(360deg);
-  }
+  0% { transform: rotate(0deg); }
+  45%, 50% { transform: rotate(180deg); }
+  95%, 100% { transform: rotate(360deg); }
 }
 
 @keyframes loader-shift-back {
-  0%, 50%, 100% {
-    transform: translate(0, 0);
-  }
-  25%, 75% {
-    transform: translate(-4px, -4px);
-  }
+  0%, 50%, 100% { transform: translate(0, 0); }
+  25%, 75% { transform: translate(-4px, -4px); }
 }
 
 @keyframes loader-shift-front {
-  0%, 50%, 100% {
-    transform: translate(0, 0);
-  }
-  25%, 75% {
-    transform: translate(4px, 4px);
-  }
+  0%, 50%, 100% { transform: translate(0, 0); }
+  25%, 75% { transform: translate(4px, 4px); }
 }
 
-/* Firebase接続版：空状態の案内と、端末切替UIの無効化 */
 .room-list-empty {
   margin: 16px 12px;
   padding: 14px;
@@ -3695,11 +3675,7 @@ button {
 }
 .device-switch { display: none !important; }
 
-
-/* =========================================================
-   スマホのルーム作成ウィザード：画面上部のコンパクトパネル
-   名前入力 → 次へ → 背景色・画像選択の2段階を維持する。
-   ========================================================= */
+/* スマホのルーム作成ウィザード */
 @media (max-width: 768px) {
   .viewport-stage[data-device="auto"] .sidebar-inline-panel.is-room-panel-compact,
   .viewport-stage[data-device="mobile"] .sidebar-inline-panel.is-room-panel-compact {
@@ -3858,7 +3834,6 @@ button {
   }
 }
 
-
 /* Message formatting and mentions */
 .message-bold { font-weight: 800; }
 .message-mention {
@@ -3884,8 +3859,6 @@ button {
 .message-row.is-assistant { align-self: flex-start; align-items: flex-start; max-width: min(84%, 760px); }
 .assistant-message-avatar { background: #ffffff !important; color: inherit !important; padding: 0; overflow: hidden; border: 1px solid #e2dbea; box-sizing: border-box; }
 
-/* Geminiアイコン: 白い円 + 青→紫→ピンクのグラデーションのスパーク。
-   通常8秒/回転、ホバー時2.5秒/回転、50%地点で少し拡大。サイズは親要素(.avatar 等)に追従。 */
 .gemini-icon { display: block; width: 100%; height: 100%; line-height: 0; }
 .gemini-icon svg { display: block; width: 100%; height: 100%; }
 .gemini-icon__star {
@@ -3912,15 +3885,13 @@ button {
 .message-row.is-assistant .bubble { background: #f3f0f7; border: 1px solid #e2dbea; color: #211b2c; }
 .gemini-pending-bubble { padding: 10px 14px; font-size: 12px; color: var(--text-muted); border-radius: 14px; }
 
-/* @mention autocomplete popup, anchored to the message composer */
-.chat-composer { position: relative; }
 .mention-suggestions {
   position: absolute;
   z-index: 80;
   left: 10px;
   bottom: calc(100% + 8px);
-  width: min(310px, calc(100vw - 32px));
-  max-height: min(240px, 36vh);
+  width: min(320px, calc(100vw - 32px));
+  max-height: min(260px, 40vh);
   overflow-y: auto;
   padding: 6px;
   border: 1px solid var(--border-strong);
@@ -3943,11 +3914,406 @@ button {
 .mention-suggestion-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; font-weight: 700; }
 .mention-suggestion-item small { color: var(--text-soft); font-size: 10px; }
 
-/* Leave room button */
 .room-edit-actions { justify-content: space-between; align-items: center; gap: 8px; }
 .room-leave-btn { color: #b42318 !important; border: 1px solid rgba(180,35,24,.35) !important; background: transparent !important; }
 .room-leave-btn:hover { background: rgba(180,35,24,.08) !important; }
 @media (max-width: 600px) {
   .message-owner-action { min-height: 28px; padding: 3px 7px; }
   .message-row.is-assistant { max-width: 94%; }
+}
+
+/* =========================================================
+   ＋ボタンメニュー・AI返信・ルーレット・8x8ドット絵
+   ========================================================= */
+.composer-plus-btn {
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  padding: 0;
+  transition: transform 0.22s cubic-bezier(0.34, 1.56, 0.64, 1), background-color 0.15s ease, color 0.15s ease;
+}
+
+.composer-plus-btn:hover {
+  background: var(--bg-hover);
+}
+
+.composer-plus-btn.is-open {
+  background: var(--text-main);
+  color: var(--bg-surface);
+  border-color: var(--text-main);
+  transform: rotate(45deg);
+}
+
+.composer-plus-menu {
+  position: absolute;
+  left: 10px;
+  bottom: calc(100% + 10px);
+  z-index: 85;
+  min-width: 196px;
+  padding: 7px;
+  border-radius: 18px;
+  background: rgba(255, 255, 255, 0.9);
+  -webkit-backdrop-filter: blur(18px) saturate(180%);
+  backdrop-filter: blur(18px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow:
+    0 14px 36px rgba(15, 23, 42, 0.16),
+    inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  transform-origin: 18px bottom;
+  opacity: 0;
+  transform: translateY(10px) scale(0.84);
+  pointer-events: none;
+  transition:
+    transform 0.25s cubic-bezier(0.34, 1.36, 0.64, 1),
+    opacity 0.17s ease;
+}
+
+.composer-plus-menu::after {
+  content: "";
+  position: absolute;
+  left: 13px;
+  bottom: -6px;
+  width: 12px;
+  height: 12px;
+  background: rgba(255, 255, 255, 0.9);
+  transform: rotate(45deg);
+  border-right: 1px solid rgba(255, 255, 255, 0.72);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.72);
+}
+
+.composer-plus-menu.is-open {
+  opacity: 1;
+  transform: translateY(0) scale(1);
+  pointer-events: auto;
+}
+
+.composer-menu-item {
+  border: 0;
+  background: transparent;
+  border-radius: 11px;
+  padding: 8px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-main);
+  text-align: left;
+  transition: background-color 0.12s ease, transform 0.1s ease;
+}
+
+.composer-menu-item:hover {
+  background: rgba(15, 23, 42, 0.06);
+}
+
+.composer-menu-item:active {
+  transform: scale(0.98);
+}
+
+.composer-menu-icon {
+  width: 28px;
+  height: 28px;
+  border-radius: 8px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #ffffff;
+  flex-shrink: 0;
+}
+
+.composer-menu-icon.is-image { background: #3b82f6; }
+.composer-menu-icon.is-poll { background: #10b981; }
+.composer-menu-icon.is-alarm { background: #f59e0b; }
+.composer-menu-icon.is-roulette { background: #ec4899; }
+.composer-menu-icon.is-pixel { background: #8b5cf6; }
+
+.mention-gemini-hints {
+  padding: 6px;
+  margin-top: 4px;
+  border-top: 1px solid var(--border);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+
+.mention-gemini-hint-title {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+.mention-gemini-hint-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+
+.mention-hint-chip {
+  border: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text-main);
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 600;
+}
+
+.mention-hint-chip:hover {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.yt-ai-reply-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-soft);
+  border-radius: 999px;
+  padding: 2px 6px;
+  font-size: 10px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.yt-ai-reply-btn:hover {
+  background: rgba(109, 40, 217, 0.1);
+  color: #6d28d9;
+}
+
+.roulette-inline-drawer,
+.pixel-inline-drawer {
+  padding: 12px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.roulette-opt-dot {
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.bubble-roulette {
+  min-width: 244px;
+  max-width: 300px;
+  padding: 12px 14px;
+  white-space: normal;
+}
+
+.roulette-title {
+  font-size: 13px;
+  font-weight: 700;
+  margin-bottom: 8px;
+  text-align: center;
+}
+
+.roulette-stage {
+  position: relative;
+  width: 204px;
+  height: 204px;
+  margin: 4px auto 10px;
+}
+
+.roulette-pointer {
+  position: absolute;
+  top: -6px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  width: 0;
+  height: 0;
+  border-left: 8px solid transparent;
+  border-right: 8px solid transparent;
+  border-top: 15px solid #0f172a;
+  filter: drop-shadow(0 1px 2px rgba(255, 255, 255, 0.9));
+}
+
+.roulette-wheel {
+  width: 100%;
+  height: 100%;
+  display: block;
+  transform-origin: center center;
+}
+
+@keyframes soundwich-roulette-spin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(var(--roulette-end, 1800deg)); }
+}
+
+.roulette-result-box {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 8px;
+  background: var(--bg-subtle);
+  font-size: 12px;
+  opacity: 0;
+  transition: opacity 0.25s ease;
+}
+
+.roulette-result-box.is-visible {
+  opacity: 1;
+}
+
+.roulette-result-winner {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-weight: 700;
+  color: var(--text-main);
+  min-width: 0;
+}
+
+.roulette-result-winner span:last-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.roulette-replay-btn {
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 2px 4px;
+  flex-shrink: 0;
+  text-decoration: underline;
+}
+
+.roulette-legend {
+  margin-top: 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 8px;
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.roulette-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.pixel-editor-layout {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  align-items: flex-start;
+}
+
+.pixel-editor-grid {
+  width: 176px;
+  height: 176px;
+  display: grid;
+  grid-template-columns: repeat(8, 1fr);
+  grid-template-rows: repeat(8, 1fr);
+  border: 1px solid var(--border-strong);
+  border-radius: 8px;
+  overflow: hidden;
+  background:
+    linear-gradient(45deg, #f1f5f9 25%, transparent 25%),
+    linear-gradient(-45deg, #f1f5f9 25%, transparent 25%),
+    linear-gradient(45deg, transparent 75%, #f1f5f9 75%),
+    linear-gradient(-45deg, transparent 75%, #f1f5f9 75%);
+  background-size: 16px 16px;
+  background-position: 0 0, 0 8px, 8px -8px, -8px 0;
+  background-color: #ffffff;
+  touch-action: none;
+  user-select: none;
+  flex-shrink: 0;
+}
+
+.pixel-editor-cell {
+  border-right: 1px solid rgba(15, 23, 42, 0.08);
+  border-bottom: 1px solid rgba(15, 23, 42, 0.08);
+  cursor: crosshair;
+}
+
+.pixel-editor-cell:nth-child(8n) { border-right: none; }
+.pixel-editor-cell:nth-child(n + 57) { border-bottom: none; }
+
+.pixel-editor-controls {
+  flex: 1;
+  min-width: 180px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.pixel-palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.pixel-color-btn {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  border: 2px solid rgba(15, 23, 42, 0.18);
+  padding: 0;
+  transition: transform 0.12s ease;
+}
+
+.pixel-color-btn.is-active {
+  transform: scale(1.16);
+  box-shadow: 0 0 0 2px #ffffff, 0 0 0 4px var(--accent);
+}
+
+.pixel-tool-row {
+  display: flex;
+  gap: 6px;
+  align-items: center;
+}
+
+.pixel-tool-row .btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.pixel-art-canvas {
+  display: block;
+  width: 144px;
+  height: 144px;
+  border-radius: 8px;
+  cursor: zoom-in;
+  image-rendering: pixelated;
+}
+
+.msg-text-body + .pixel-art-canvas,
+.pixel-art-title + .pixel-art-canvas {
+  margin-top: 6px;
+}
+
+.pixel-art-title {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--text-muted);
+}
+
+@media (max-width: 768px) {
+  .pixel-editor-grid {
+    width: 168px;
+    height: 168px;
+  }
 }
