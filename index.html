@@ -524,18 +524,18 @@
             <div class="accordion-inner">
               <form class="pixel-inline-drawer" id="pixelArtForm">
                 <div class="inline-drawer-head">
-                  <span class="inline-drawer-title">8×8 ドット絵を描く（8色）</span>
+                  <span class="inline-drawer-title">ドット絵作成</span>
                   <button type="button" class="text-close-btn" id="closePixelArtDrawerBtn" aria-label="閉じる">✕</button>
                 </div>
                 <div class="pixel-editor-layout">
                   <div class="pixel-editor-grid" id="pixelEditorGrid" aria-label="8x8ドット絵キャンバス"></div>
                   <div class="pixel-editor-controls">
-                    <div class="pixel-palette" id="pixelPalette" aria-label="8色パレット"></div>
+                    <div class="pixel-palette" id="pixelPalette" aria-label="パレット"></div>
                     <div class="pixel-tool-row">
                       <button type="button" class="btn btn-secondary btn-sm" id="pixelEraserBtn">消しゴム</button>
                       <button type="button" class="btn btn-ghost btn-sm" id="pixelClearBtn">全消去</button>
                     </div>
-                    <input type="text" id="pixelArtCaptionInput" class="field-input" maxlength="100" placeholder="一言コメント（任意）">
+                    <input type="text" id="pixelArtCaptionInput" class="field-input" maxlength="100" placeholder="題名（任意）">
                     <div class="inline-actions-end">
                       <button type="submit" class="btn btn-primary btn-sm">送信</button>
                     </div>
@@ -618,7 +618,7 @@
                     <rect x="14" y="14" width="6" height="6"></rect>
                   </svg>
                 </span>
-                <span>ドット絵 (8×8)</span>
+                <span>ドット絵 </span>
               </button>
             </div>
 
@@ -629,7 +629,7 @@
               </svg>
             </button>
 
-            <textarea class="chat-input" id="chatInput" rows="1" placeholder="メッセージを入力（@Gemini で質問・投票やルーレット作成）" autocomplete="off"></textarea>
+            <textarea class="chat-input" id="chatInput" rows="1" placeholder="メッセージを入力" autocomplete="off"></textarea>
 
             <button type="submit" class="send-btn" aria-label="送信" title="送信">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
