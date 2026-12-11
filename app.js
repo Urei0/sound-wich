@@ -1373,53 +1373,73 @@
     canvas.width = w;
     canvas.height = h;
     const ctx = canvas.getContext("2d");
+    if (!ctx) return "";
     const img = ctx.createImageData(w, h);
+    const halfW = w / 2;
+    const halfH = h / 2;
     const sdf = (x, y) => {
-      const qx = Math.abs(x - w / 2) - (w / 2 - r);
-      const qy = Math.abs(y - h / 2) - (h / 2 - r);
+      const qx = Math.abs(x - halfW) - (halfW - r);
+      const qy = Math.abs(y - halfH) - (halfH - r);
       return Math.hypot(Math.max(qx, 0), Math.max(qy, 0)) + Math.min(Math.max(qx, qy), 0) - r;
     };
+
     for (let y = 0; y < h; y++) {
       for (let x = 0; x < w; x++) {
         const inset = -sdf(x, y);
-        let dx = 0, dy = 0;
+        let dx = 0;
+        let dy = 0;
+
         if (inset > 0 && inset < bezel) {
           const nx = sdf(x + 1, y) - sdf(x - 1, y);
           const ny = sdf(x, y + 1) - sdf(x, y - 1);
           const len = Math.hypot(nx, ny) || 1;
-          const t = 1 - inset / bezel;
-          const strength = t * t;
-          dx = (-nx / len) * strength;
-          dy = (-ny / len) * strength;
+          const edge = 1 - inset / bezel;
+          const bevel = Math.sin(edge * Math.PI * 0.5) * 0.68;
+          dx = (-nx / len) * bevel;
+          dy = (-ny / len) * bevel;
         }
+
+        // Very light convex-lens magnification through the center of the pane.
+        const ux = (x - halfW) / Math.max(halfW, 1);
+        const uy = (y - halfH) / Math.max(halfH, 1);
+        const radial = Math.max(0, 1 - (ux * ux + uy * uy) * 0.62);
+        const lens = 0.095 * radial * Math.min(1, inset / Math.max(bezel * 1.6, 1));
+        dx -= ux * lens;
+        dy -= uy * lens;
+
         const i = (y * w + x) * 4;
-        img.data[i] = 128 + dx * 127;
-        img.data[i + 1] = 128 + dy * 127;
+        img.data[i] = Math.max(0, Math.min(255, 128 + dx * 127));
+        img.data[i + 1] = Math.max(0, Math.min(255, 128 + dy * 127));
         img.data[i + 2] = 128;
         img.data[i + 3] = 255;
       }
     }
+
     ctx.putImageData(img, 0, 0);
-    return canvas.toDataURL();
+    return canvas.toDataURL("image/png");
   }
 
   function applyGlassRefractMap(el, mapId, key, radius, bezel, refractClass, shouldEnable) {
     if (!el) return;
-    const isChromium = navigator.userAgentData?.brands?.some((b) => b.brand === "Chromium") ?? false;
-    if (!isChromium || !shouldEnable) { el.classList.remove(refractClass); return; }
+    const hasChromiumFilter =
+      (navigator.userAgentData?.brands?.some((b) => /Chromium|Google Chrome|Microsoft Edge/i.test(b.brand)) ?? false) ||
+      /Chrome\//i.test(navigator.userAgent) || /Edg\//i.test(navigator.userAgent);
+    if (!hasChromiumFilter || !shouldEnable) { el.classList.remove(refractClass); return; }
     const w = Math.round(el.offsetWidth || el.getBoundingClientRect().width);
     const h = Math.round(el.offsetHeight || el.getBoundingClientRect().height);
     if (w < 12 || h < 12) { el.classList.remove(refractClass); return; }
     const mapEl = document.getElementById(mapId);
     if (!mapEl) return;
-    const r = Math.min(radius, Math.floor(Math.min(w, h) / 2));
-    const b = Math.min(bezel, Math.floor(Math.min(w, h) / 2));
-    const sizeKey = `${w}x${h}x${r}`;
+    const shortSide = Math.min(w, h);
+    const r = Math.min(radius, Math.floor(shortSide / 2));
+    const b = Math.min(bezel, Math.max(6, Math.floor(shortSide * 0.28)), Math.floor(shortSide / 2));
+    const sizeKey = `${w}x${h}x${r}x${b}`;
     if (glassLastSize[key] !== sizeKey) {
       glassLastSize[key] = sizeKey;
       mapEl.setAttribute("width", String(w));
       mapEl.setAttribute("height", String(h));
-      mapEl.setAttribute("href", makeDisplacementMap(w, h, r, b));
+      const displacementMap = makeDisplacementMap(w, h, r, b);
+      if (displacementMap) mapEl.setAttribute("href", displacementMap);
     }
     el.classList.add(refractClass);
   }
@@ -1872,7 +1892,11 @@
     pixelPalette.querySelectorAll(".pixel-color-btn").forEach((btn, idx) => {
       btn.classList.toggle("is-active", activePixelColor === idx);
     });
-    if (pixelEraserBtn) pixelEraserBtn.classList.toggle("is-active", activePixelColor === -1);
+    if (pixelEraserBtn) {
+      const eraserActive = activePixelColor === -1;
+      pixelEraserBtn.classList.toggle("is-active", eraserActive);
+      pixelEraserBtn.setAttribute("aria-pressed", String(eraserActive));
+    }
   }
 
   function resetPixelGridVisuals() {
