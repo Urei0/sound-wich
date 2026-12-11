@@ -1823,8 +1823,8 @@ button {
 }
 
 .read-avatar {
-  width: 50px;
-  height: 50px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   border: 1.5px solid var(--bg-surface);
   box-sizing: border-box;
@@ -1845,6 +1845,21 @@ button {
 .read-avatar.is-left {
   background-color: #c4c9d1;
   background-image: none;
+}
+
+/* 既読アイコンをクリックするとプロフィールを表示 */
+.read-avatar.is-profile-trigger {
+  cursor: pointer;
+  outline-offset: 2px;
+  transition: transform .14s ease, box-shadow .14s ease;
+}
+
+.read-avatar.is-profile-trigger:hover,
+.read-avatar.is-profile-trigger:focus-visible {
+  transform: scale(1.12);
+  box-shadow: 0 0 0 2px var(--accent-soft-strong);
+  position: relative;
+  z-index: 1;
 }
 
 .read-avatar:first-child {
