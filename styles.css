@@ -1823,20 +1823,28 @@ button {
 }
 
 .read-avatar {
-  width: 16px;
-  height: 16px;
+  width: 20px;
+  height: 20px;
   border-radius: 50%;
   border: 1.5px solid var(--bg-surface);
-  font-size: 8px;
+  box-sizing: border-box;
+  font-size: 10px;
   font-weight: 700;
   color: #ffffff;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  margin-left: -4px;
+  margin-left: -5px;
   background-size: cover;
   background-position: center;
   flex-shrink: 0;
+  overflow: hidden;
+}
+
+/* ルームを抜けたメンバーなど、プロフィールが分からない既読は灰色の丸 */
+.read-avatar.is-left {
+  background-color: #c4c9d1;
+  background-image: none;
 }
 
 .read-avatar:first-child {
