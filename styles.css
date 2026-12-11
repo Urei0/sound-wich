@@ -3859,7 +3859,33 @@ button {
 .message-owner-action.is-danger { color: #b42318; }
 .message-owner-action.is-danger:hover { background: rgba(180,35,24,.08); }
 .message-row.is-assistant { align-self: flex-start; align-items: flex-start; max-width: min(84%, 760px); }
-.assistant-message-avatar { background: #625b73 !important; color: #fff !important; font-weight: 800; }
+.assistant-message-avatar { background: #ffffff !important; color: inherit !important; padding: 0; overflow: hidden; border: 1px solid #e2dbea; box-sizing: border-box; }
+
+/* Geminiアイコン: 白い円 + 青→紫→ピンクのグラデーションのスパーク。
+   通常8秒/回転、ホバー時2.5秒/回転、50%地点で少し拡大。サイズは親要素(.avatar 等)に追従。 */
+.gemini-icon { display: block; width: 100%; height: 100%; line-height: 0; }
+.gemini-icon svg { display: block; width: 100%; height: 100%; }
+.gemini-icon__star {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: gemini-spin 8s linear infinite;
+  will-change: transform;
+}
+.gemini-icon:hover .gemini-icon__star,
+.gemini-avatar:hover .gemini-icon__star,
+.assistant-message-avatar:hover .gemini-icon__star,
+.mention-suggestion-gemini:hover .gemini-icon__star {
+  animation-duration: 2.5s;
+}
+@keyframes gemini-spin {
+  0%   { transform: rotate(0deg)   scale(1); }
+  50%  { transform: rotate(180deg) scale(1.15); }
+  100% { transform: rotate(360deg) scale(1); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .gemini-icon__star { animation: none; }
+}
+.mention-suggestion-avatar-gemini { background: #ffffff; border: 1px solid #e2dbea; box-sizing: border-box; overflow: hidden; }
 .message-row.is-assistant .bubble { background: #f3f0f7; border: 1px solid #e2dbea; color: #211b2c; }
 .gemini-pending-bubble { padding: 10px 14px; font-size: 12px; color: var(--text-muted); border-radius: 14px; }
 
