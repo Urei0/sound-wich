@@ -11,15 +11,28 @@ service cloud.firestore {
       );
     }
 
+    function isParentRoomMember(roomId) {
+      let room = get(/databases/$(database)/documents/rooms/$(roomId)).data;
+      return signedIn() && room.parentRoomId is string
+        && room.parentRoomId.size() > 0
+        && isRoomMember(room.parentRoomId);
+    }
+
+    function isRoomOwner(roomId) {
+      return signedIn()
+        && get(/databases/$(database)/documents/rooms/$(roomId)).data.createdBy == request.auth.uid;
+    }
+
     // Private account data. A signed-in user can only access their own profile.
     match /users/{uid} {
       allow read, create, update: if signedIn() && request.auth.uid == uid;
       allow delete: if false;
 
       match /roomMemberships/{roomId} {
-        allow read: if signedIn() && (request.auth.uid == uid || isRoomMember(roomId));
-        allow create: if signedIn() && (request.auth.uid == uid || isRoomMember(roomId));
-        allow update, delete: if signedIn() && request.auth.uid == uid;
+        allow read: if signedIn() && (request.auth.uid == uid || isRoomMember(roomId) || isParentRoomMember(roomId));
+        allow create: if signedIn() && (request.auth.uid == uid || isRoomMember(roomId) || isParentRoomMember(roomId));
+        allow update: if signedIn() && request.auth.uid == uid;
+        allow delete: if signedIn() && (request.auth.uid == uid || isRoomOwner(roomId));
       }
     }
 
@@ -43,7 +56,9 @@ service cloud.firestore {
       // A user may retrieve room metadata after entering a shared talkId, but cannot list rooms.
       allow get: if signedIn();
       allow list: if false;
-      allow create: if signedIn() && request.resource.data.createdBy == request.auth.uid;
+      allow create: if signedIn()
+        && request.resource.data.createdBy == request.auth.uid
+        && (!('parentRoomId' in request.resource.data) || isRoomMember(request.resource.data.parentRoomId));
       allow update: if isRoomMember(roomId) && (
         // Room name/background edits are restricted to the existing fields.
         (
@@ -64,6 +79,12 @@ service cloud.firestore {
         )
         // Creating/deleting a message changes the comment count by exactly one.
         || (
+          isRoomOwner(roomId)
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'lastActivityAtMs'])
+          && request.resource.data.commentCount == 0
+          && request.resource.data.lastActivityAtMs is number
+        )
+        || (
           request.resource.data.diff(resource.data).affectedKeys().hasOnly(['commentCount', 'lastActivityAtMs'])
           && resource.data.commentCount is number
           && request.resource.data.commentCount is number
@@ -78,16 +99,31 @@ service cloud.firestore {
 
       match /members/{memberUid} {
         allow get: if signedIn() && (request.auth.uid == memberUid || isRoomMember(roomId));
-        allow list: if isRoomMember(roomId);
+        allow list: if isRoomMember(roomId) || isParentRoomMember(roomId);
         allow create: if signedIn()
           && request.resource.data.uid == memberUid
-          && (request.auth.uid == memberUid || isRoomMember(roomId));
+          && (request.auth.uid == memberUid || isRoomMember(roomId) || isParentRoomMember(roomId));
         allow update: if signedIn() && request.auth.uid == memberUid
           && request.resource.data.uid == memberUid
           && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['pinned', 'name', 'bio', 'color', 'image']);
         // A user can remove only their own membership document when leaving a room.
-        allow delete: if signedIn() && request.auth.uid == memberUid
-          && resource.data.uid == request.auth.uid;
+        allow delete: if (signedIn() && request.auth.uid == memberUid && resource.data.uid == request.auth.uid)
+          || isRoomOwner(roomId);
+      }
+
+      match /reactions/{reactionDocId} {
+        allow read: if isRoomMember(roomId);
+        allow create: if isRoomMember(roomId)
+          && request.resource.data.uid == request.auth.uid
+          && request.resource.data.publicId is string
+          && request.resource.data.publicId == get(/databases/$(database)/documents/rooms/$(roomId)/members/$(request.auth.uid)).data.publicId
+          && request.resource.data.messageId is string
+          && request.resource.data.reactionId is string
+          && request.resource.data.reactionId.size() <= 40
+          && reactionDocId == request.resource.data.messageId + "_" + request.resource.data.reactionId + "_" + request.auth.uid
+          && exists(/databases/$(database)/documents/rooms/$(roomId)/messages/$(request.resource.data.messageId));
+        allow update: if false;
+        allow delete: if isRoomMember(roomId) && resource.data.uid == request.auth.uid;
       }
 
       match /messages/{messageId} {
@@ -105,15 +141,17 @@ service cloud.firestore {
               && request.resource.data.edited == true
             )
             || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['likes', 'poll', 'readBy'])
+            || (
+              (resource.data.senderUid == request.auth.uid || isRoomOwner(roomId))
+              && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['isAnnouncement', 'announcementAtMs'])
+              && request.resource.data.isAnnouncement is bool
+              && (request.resource.data.announcementAtMs == null || request.resource.data.announcementAtMs is number)
+            )
           );
         allow delete: if isRoomMember(roomId)
-          && resource.data.senderUid == request.auth.uid;
+          && (resource.data.senderUid == request.auth.uid || isRoomOwner(roomId));
       }
 
-      match /alarms/{alarmId} {
-        allow read, create, delete: if isRoomMember(roomId);
-        allow update: if isRoomMember(roomId);
-      }
     }
   }
 }
