@@ -1,10 +1,3 @@
-
-
-
-
-
-
-
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -26,26 +19,26 @@
   <meta name="twitter:title" content="soundwich - トークルーム">
   <meta name="twitter:description" content="友だちや仲間とつながる、シンプルなトークルーム。">
   <meta name="twitter:image" content="https://urei0.github.io/sound-wich/ogp.png">
-  <link rel="stylesheet" href="styles.css?v=4">
+  <link rel="stylesheet" href="styles.css">
 </head>
 <body>
   <!-- Chromium向け Liquid Glass 屈折フィルタ -->
   <svg width="0" height="0" aria-hidden="true" style="position:absolute;pointer-events:none">
-    <filter id="lg-refract-alarm" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
-      <feImage id="lg-map-alarm" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
+    <filter id="lg-refract-announcement" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
+      <feImage id="lg-map-announcement" x="0" y="0" preserveAspectRatio="none" result="map" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="36" xChannelSelector="R" yChannelSelector="G" />
     </filter>
     <filter id="lg-refract-header" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage id="lg-map-header" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="36" xChannelSelector="R" yChannelSelector="G" />
     </filter>
     <filter id="lg-refract-menu" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage id="lg-map-menu" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" />
     </filter>
     <filter id="lg-refract-chooser" x="0" y="0" width="100%" height="100%" color-interpolation-filters="sRGB">
       <feImage id="lg-map-chooser" x="0" y="0" preserveAspectRatio="none" result="map" />
-      <feDisplacementMap in="SourceGraphic" in2="map" scale="24" xChannelSelector="R" yChannelSelector="G" />
+      <feDisplacementMap in="SourceGraphic" in2="map" scale="32" xChannelSelector="R" yChannelSelector="G" />
     </filter>
   </svg>
 
@@ -117,6 +110,12 @@
 
               </div>
             </div>
+            <section class="developer-mode-panel" id="developerModePanel" hidden>
+              <div class="developer-mode-heading"><strong>開発者モード</strong><span>ルーム作成者のみ利用可能</span></div>
+              <p class="field-hint">設定アイコンを5回連続で押すと表示されます。権限はFirebase側でも確認します。</p>
+              <button type="button" class="btn btn-danger btn-sm" id="clearRoomDataBtn">このルームのコメントデータを全削除</button>
+              <div class="developer-member-list" id="developerMemberList"></div>
+            </section>
           </div>
 
           <!-- プロフィールパネル -->
@@ -410,15 +409,14 @@
             </div>
           </div>
 
-          <!-- アラーム表示セクション（直近1件＋スムーズなアコーディオンアニメーション展開） -->
-          <div class="chat-alarm-section" id="chatAlarmSection" hidden>
+          <!-- コメントをアナウンスしたときの上部固定表示 -->
+          <div class="chat-alarm-section announcement-section" id="chatAlarmSection" hidden>
             <button type="button" class="chat-alarm-bar" id="chatAlarmBar" aria-expanded="false">
-              <span class="chat-alarm-icon" aria-hidden="true">
+              <span class="chat-alarm-icon announcement-icon" aria-hidden="true">
                 <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <circle cx="12" cy="13" r="8"></circle>
-                  <polyline points="12 9 12 13 14.5 14.5"></polyline>
-                  <path d="M5 3L2 6"></path>
-                  <path d="M22 6l-3-3"></path>
+                  <path d="M3 10v4h4l5 4V6l-5 4H3z"></path>
+                  <path d="M16 9a5 5 0 0 1 0 6"></path>
+                  <path d="M19 6a9 9 0 0 1 0 12"></path>
                 </svg>
               </span>
               <span class="chat-alarm-time" id="chatAlarmTime"></span>
@@ -436,12 +434,13 @@
           <div class="chat-messages" id="chatMessages">
             <!-- JSでメッセージを描画 -->
           </div>
+          <button type="button" class="chat-scroll-bottom" id="chatScrollBottomBtn" aria-label="最新のコメントへ移動" title="最新のコメントへ">↓</button>
 
-          <!-- スマホ長押しアクションメニュー（いいね / 返信 / AI返信 / コピー） -->
+          <!-- スマホ長押しアクションメニュー（リアクション / 返信 / AI返信 / コピー） -->
           <div class="mobile-msg-action-menu" id="mobileMsgActionMenu" hidden role="menu" aria-label="メッセージ操作">
             <button type="button" class="mobile-action-btn" id="mobileActionLikeBtn" role="menuitem">
-              <span class="thumbs-up" aria-hidden="true"></span>
-              <span id="mobileActionLikeLabel">いいね</span>
+              <span class="mobile-reaction-mark" aria-hidden="true">✦</span>
+              <span id="mobileActionLikeLabel">リアクション</span>
             </button>
             <button type="button" class="mobile-action-btn" id="mobileActionReplyBtn" role="menuitem">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -490,23 +489,6 @@
             </div>
           </div>
 
-          <!-- インラインアラーム作成バー（アニメーション展開） -->
-          <div class="accordion-wrap composer-drawer-wrap" id="alarmDrawerWrap" aria-hidden="true">
-            <div class="accordion-inner">
-              <form class="alarm-inline-drawer" id="alarmDrawerForm">
-                <div class="inline-drawer-head">
-                  <span class="inline-drawer-title">アラームをセット</span>
-                  <button type="button" class="text-close-btn" id="closeAlarmDrawerBtn" aria-label="閉じる">✕</button>
-                </div>
-                <div class="alarm-inline-inputs">
-                  <input type="datetime-local" id="alarmDrawerDateTimeInput" class="field-input" required>
-                  <input type="text" id="alarmDrawerTodoInput" class="field-input" maxlength="60" placeholder="やること" required>
-                  <button type="submit" class="btn btn-primary btn-sm">セット</button>
-                </div>
-              </form>
-            </div>
-          </div>
-
           <!-- インラインルーレット作成バー -->
           <div class="accordion-wrap composer-drawer-wrap" id="rouletteDrawerWrap" aria-hidden="true">
             <div class="accordion-inner">
@@ -526,60 +508,6 @@
             </div>
           </div>
 
-          <!-- 8×8 Pixel editor -->
-          <div class="accordion-wrap composer-drawer-wrap" id="pixelArtDrawerWrap" aria-hidden="true">
-            <div class="accordion-inner">
-              <form class="pixel-inline-drawer" id="pixelArtForm">
-                <div class="inline-drawer-head">
-                  <span class="inline-drawer-title pixel-drawer-title">8×8</span>
-                  <button type="button" class="text-close-btn pixel-close-btn" id="closePixelArtDrawerBtn" aria-label="閉じる" title="閉じる">
-                    <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
-                      <path d="m6 6 12 12M18 6 6 18"></path>
-                    </svg>
-                  </button>
-                </div>
-                <div class="pixel-editor-layout">
-                  <div class="pixel-editor-grid" id="pixelEditorGrid" aria-label="8×8ピクセルキャンバス"></div>
-                  <div class="pixel-editor-controls">
-                    <div class="pixel-palette" id="pixelPalette" aria-label="カラーパレット"></div>
-                    <div class="pixel-tools">
-                      <div class="pixel-tool-row" role="group" aria-label="描画ツール">
-                        <button type="button" class="pixel-tool-button is-active" id="pixelPenBtn" aria-label="ペン" title="ペン" aria-pressed="true">
-                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="m12 19 7-7 2-5-4-4-5 2-7 7 7 7Z"></path>
-                            <path d="m14 5 5 5M5 12l7 7M3 21l4-1"></path>
-                          </svg>
-                        </button>
-                        <button type="button" class="pixel-tool-button" id="pixelEraserBtn" aria-label="消しゴム" title="消しゴム" aria-pressed="false">
-                          <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                            <path d="m7.2 20.2-3.4-3.4a2.4 2.4 0 0 1 0-3.4l8.1-8.1a2.4 2.4 0 0 1 3.4 0l5.9 5.9a2.4 2.4 0 0 1 0 3.4l-5.6 5.6H7.2Z"></path>
-                            <path d="m8.2 9.7 6.1 6.1M12.7 20.2l4.2-4.2"></path>
-                          </svg>
-                        </button>
-                      </div>
-                      <span class="pixel-tool-divider" aria-hidden="true"></span>
-                      <button type="button" class="pixel-clear-button" id="pixelClearBtn" aria-label="全部消す" title="全部消す">
-                        <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M4 7h16M9 7V4h6v3M7 7l1 13h8l1-13"></path>
-                          <path d="M10 11v5M14 11v5"></path>
-                        </svg>
-                      </button>
-                    </div>
-                    <input type="text" id="pixelArtCaptionInput" class="field-input" maxlength="100" placeholder="タイトル" aria-label="タイトル（任意）">
-                    <div class="inline-actions-end pixel-submit-row">
-                      <button type="submit" class="pixel-send-btn" aria-label="送信" title="送信">
-                        <svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                          <path d="M12 19V5M5.5 11.5 12 5l6.5 6.5"></path>
-                        </svg>
-                      </button>
-                    </div>
-                  </div>
-                </div>
-                <p class="field-error" id="pixelArtFormError" hidden></p>
-              </form>
-            </div>
-          </div>
-
           <div class="reply-bar" id="replyBar" hidden>
             <div class="reply-bar-body">
               <span class="reply-bar-label" id="replyBarSender"></span>
@@ -593,7 +521,7 @@
             <span class="image-draft-count" id="imageDraftCount"></span>
           </div>
 
-          <!-- 入力欄：＋ボタン（5機能メニュー） → 複数行対応メッセージ入力 → 送信 -->
+          <!-- 入力欄：＋ボタン（4機能メニュー） → 複数行対応メッセージ入力 → 送信 -->
           <form class="chat-composer" id="chatForm">
             <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
 
@@ -621,17 +549,6 @@
                 </span>
                 <span>投票を作る</span>
               </button>
-              <button type="button" class="composer-menu-item" id="openAlarmDrawerBtn" role="menuitem">
-                <span class="composer-menu-icon is-alarm">
-                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <circle cx="12" cy="13" r="8"></circle>
-                    <polyline points="12 9 12 13 14.5 14.5"></polyline>
-                    <path d="M5 3L2 6"></path>
-                    <path d="M22 6l-3-3"></path>
-                  </svg>
-                </span>
-                <span>アラーム</span>
-              </button>
               <button type="button" class="composer-menu-item" id="openRouletteDrawerBtn" role="menuitem">
                 <span class="composer-menu-icon is-roulette">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -643,8 +560,14 @@
                 </span>
                 <span>ルーレット</span>
               </button>
-              <button type="button" class="composer-menu-item composer-menu-item--pixel" id="openPixelArtDrawerBtn" role="menuitem" aria-label="ピクセルを作成" title="ピクセルを作成">
-                <span>ピクセル</span>
+              <button type="button" class="composer-menu-item" id="openChildChatBtn" role="menuitem">
+                <span class="composer-menu-icon is-child-chat" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H13"></path>
+                    <path d="M15 3h6v6M21 3l-7 7"></path>
+                  </svg>
+                </span>
+                <span>子チャットを作る</span>
               </button>
             </div>
 
@@ -708,10 +631,8 @@
       window.SoundwichLoader.show();
     })();
   </script>
+  <script src="reaction-assets.js"></script>
   <script src="firebase-config.js"></script>
   <script type="module" src="firebase-bootstrap.js"></script>
 </body>
 </html>
-
-
-
