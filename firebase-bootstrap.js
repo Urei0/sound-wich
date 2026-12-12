@@ -103,6 +103,36 @@ function safeInitialProfile(user, stored = {}) {
   };
 }
 
+function computeNextScheduleMs({ triggerType, dailyTime, intervalHours, onceAtMs }, nowMs = Date.now()) {
+  if (triggerType === "daily") {
+    const hm = /^\d{2}:\d{2}$/.test(String(dailyTime || "")) ? dailyTime : "03:00";
+    const parts = new Intl.DateTimeFormat("en-CA", {
+      timeZone: "Asia/Tokyo",
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit"
+    }).formatToParts(new Date(nowMs));
+    const y = parts.find((p) => p.type === "year")?.value || "2026";
+    const m = parts.find((p) => p.type === "month")?.value || "01";
+    const d = parts.find((p) => p.type === "day")?.value || "01";
+    let next = Date.parse(`${y}-${m}-${d}T${hm}:00+09:00`);
+    if (!Number.isFinite(next)) next = nowMs + 86_400_000;
+    while (next <= nowMs) next += 86_400_000;
+    return next;
+  }
+  if (triggerType === "interval") {
+    const hours = Math.max(1, Math.min(24, Number(intervalHours) || 1));
+    return nowMs + hours * 3_600_000;
+  }
+  if (triggerType === "once") {
+    const target = Number(onceAtMs);
+    if (!Number.isFinite(target)) throw new Error("送信日時を正しく入力してください。");
+    if (target <= nowMs - 60_000) throw new Error("現在より後の日時を指定してください。");
+    return target;
+  }
+  throw new Error("トリガーの種類が不正です。");
+}
+
 function makeBackend(db, auth, user, profile) {
   const uid = user.uid;
   const publicId = profile.id;
@@ -117,12 +147,14 @@ function makeBackend(db, auth, user, profile) {
   const messagesCache = new Map();
   const announcementsCache = new Map();
   const reactionsCache = new Map();
+  const schedulesCache = new Map();
 
   const userRoomMemberships = () => collection(db, "users", uid, "roomMemberships");
   const roomRef = (roomId) => doc(db, "rooms", roomId);
   const memberRef = (roomId, memberUid = uid) => doc(db, "rooms", roomId, "members", memberUid);
   const membershipRef = (memberUid, roomId) => doc(db, "users", memberUid, "roomMemberships", roomId);
   const messagesRef = (roomId) => collection(db, "rooms", roomId, "messages");
+  const schedulesRef = () => collection(db, "scheduledComments");
 
   async function uploadImage(dataUrl, folder) {
     if (!dataUrl || !String(dataUrl).startsWith("data:image/")) return dataUrl || "";
@@ -133,7 +165,6 @@ function makeBackend(db, auth, user, profile) {
         !cloudinaryConfig.uploadPreset || String(cloudinaryConfig.uploadPreset).startsWith("YOUR_")) {
       throw new Error("画像保存設定が未完了です。firebase-config.js にCloudinaryのCloud nameとUnsigned presetを設定してください。");
     }
-    // base64のデータ量が大きすぎるファイルを弾く（圧縮後の目安約4MB）。
     if (dataUrl.length > 5_600_000) {
       throw new Error("画像が大きすぎます。4MB以下の画像を選んでください。");
     }
@@ -160,7 +191,9 @@ function makeBackend(db, auth, user, profile) {
   function isInitialSyncReady() {
     if (!membershipLoaded) return false;
     for (const flags of roomReadiness.values()) {
-      if (!flags.room || !flags.ownMember || !flags.members || !flags.messages || !flags.announcements || !flags.reactions) return false;
+      if (!flags.room || !flags.ownMember || !flags.members || !flags.messages || !flags.announcements || !flags.reactions || !flags.schedules) {
+        return false;
+      }
     }
     return true;
   }
@@ -176,24 +209,41 @@ function makeBackend(db, auth, user, profile) {
     if (!syncCallback) return;
     const rooms = Array.from(roomCache.values()).sort((a, b) => (b.joinedAtMs || b.createdAtMs || 0) - (a.joinedAtMs || a.createdAtMs || 0));
     const messagesByRoom = {};
+    const schedulesByRoom = {};
     for (const [id, list] of messagesCache.entries()) {
       const pinned = announcementsCache.get(id) || [];
       const merged = new Map(list.map((message) => [message.id, message]));
       pinned.forEach((message) => merged.set(message.id, message));
       const reactionsByMessage = new Map();
-      (reactionsCache.get(id) || []).forEach((reaction) => {
-        if (!reaction.messageId || !reaction.reactionId || !reaction.publicId) return;
-        if (!reactionsByMessage.has(reaction.messageId)) reactionsByMessage.set(reaction.messageId, {});
-        const group = reactionsByMessage.get(reaction.messageId);
-        if (!Array.isArray(group[reaction.reactionId])) group[reaction.reactionId] = [];
-        group[reaction.reactionId].push(reaction.publicId);
-      });
+      const detailsByMessage = new Map();
+      (reactionsCache.get(id) || [])
+        .slice()
+        .sort((a, b) => (Number(a.createdAtMs) || 0) - (Number(b.createdAtMs) || 0))
+        .forEach((reaction) => {
+          if (!reaction.messageId || !reaction.reactionId || !reaction.publicId) return;
+          if (!reactionsByMessage.has(reaction.messageId)) reactionsByMessage.set(reaction.messageId, {});
+          const group = reactionsByMessage.get(reaction.messageId);
+          if (!Array.isArray(group[reaction.reactionId])) group[reaction.reactionId] = [];
+          group[reaction.reactionId].push(reaction.publicId);
+
+          if (!detailsByMessage.has(reaction.messageId)) detailsByMessage.set(reaction.messageId, []);
+          detailsByMessage.get(reaction.messageId).push({
+            reactionId: reaction.reactionId,
+            publicId: reaction.publicId,
+            uid: reaction.uid || "",
+            createdAtMs: Number(reaction.createdAtMs) || 0
+          });
+        });
       messagesByRoom[id] = Array.from(merged.values()).map((message) => ({
         ...message,
-        reactions: reactionsByMessage.get(message.id) || {}
+        reactions: reactionsByMessage.get(message.id) || {},
+        reactionDetails: detailsByMessage.get(message.id) || []
       })).sort((a, b) => (a.createdAtMs || 0) - (b.createdAtMs || 0));
     }
-    syncCallback({ rooms, messagesByRoom, ready: isInitialSyncReady() });
+    for (const [id, list] of schedulesCache.entries()) {
+      schedulesByRoom[id] = list.slice().sort((a, b) => (Number(a.createdAtMs) || 0) - (Number(b.createdAtMs) || 0));
+    }
+    syncCallback({ rooms, messagesByRoom, schedulesByRoom, ready: isInitialSyncReady() });
   }
 
   function stopRoomWatcher(roomId) {
@@ -205,6 +255,7 @@ function makeBackend(db, auth, user, profile) {
     messagesCache.delete(roomId);
     announcementsCache.delete(roomId);
     reactionsCache.delete(roomId);
+    schedulesCache.delete(roomId);
   }
 
   function attachRoomWatcher(roomId, joinedAtMs = 0) {
@@ -214,7 +265,15 @@ function makeBackend(db, auth, user, profile) {
     let members = [];
     const roomDocument = roomRef(roomId);
     const stops = [];
-    roomReadiness.set(roomId, { room: false, ownMember: false, members: false, messages: false, announcements: false, reactions: false });
+    roomReadiness.set(roomId, {
+      room: false,
+      ownMember: false,
+      members: false,
+      messages: false,
+      announcements: false,
+      reactions: false,
+      schedules: false
+    });
 
     stops.push(onSnapshot(roomDocument, (snap) => {
       if (!snap.exists()) {
@@ -276,7 +335,6 @@ function makeBackend(db, auth, user, profile) {
       publish();
     }, (error) => { console.error("messages snapshot:", error); markRoomReady(roomId, "messages"); }));
 
-    // 直近200件より古いコメントでも、アナウンス中なら上部表示とジャンプ用に同期する。
     const announcementQuery = query(messagesRef(roomId), where("isAnnouncement", "==", true));
     stops.push(onSnapshot(announcementQuery, (snap) => {
       const list = snap.docs.map((item) => {
@@ -303,6 +361,14 @@ function makeBackend(db, auth, user, profile) {
       markRoomReady(roomId, "reactions");
       publish();
     }, (error) => { console.error("reactions snapshot:", error); markRoomReady(roomId, "reactions"); }));
+
+    const scheduleQuery = query(schedulesRef(), where("roomId", "==", roomId));
+    stops.push(onSnapshot(scheduleQuery, (snap) => {
+      const list = snap.docs.map((item) => ({ id: item.id, ...item.data() }));
+      schedulesCache.set(roomId, list);
+      markRoomReady(roomId, "schedules");
+      publish();
+    }, (error) => { console.error("schedules snapshot:", error); markRoomReady(roomId, "schedules"); }));
 
     function updateRoomCache() {
       if (!roomData || !roomData.name) return;
@@ -400,20 +466,21 @@ function makeBackend(db, auth, user, profile) {
       });
       tx.set(talkDocument, { roomId: id, createdBy: uid, createdAtMs: now });
     });
-    return { ...room, id, bgImage, memberCount: 1, commentCount: 0, members: [{ id: publicId, uid, name: profile.name, color: profile.avatarColor, image: profile.avatarImage || "" }], pinned: false, baseCommentOffset: 0 };
+    return { ...room, id, bgImage, createdBy: uid, memberCount: 1, commentCount: 0, members: [{ id: publicId, uid, name: profile.name, color: profile.avatarColor, image: profile.avatarImage || "" }], pinned: false, baseCommentOffset: 0 };
   }
 
-  async function createChildRoom(parentRoomId, name) {
+  async function createChildRoom(parentRoomId, name, bgImageOverride = "") {
     const parentSnap = await getDoc(roomRef(parentRoomId));
     if (!parentSnap.exists()) throw new Error("親ルームが見つかりません。");
     const parentData = parentSnap.data();
     const parentMembersSnap = await getDocs(collection(db, "rooms", parentRoomId, "members"));
     if (!parentMembersSnap.docs.some((item) => item.id === uid)) throw new Error("親ルームのメンバーではありません。");
+    const childBg = bgImageOverride ? await maybeUploadImage(bgImageOverride, "room-backgrounds") : (parentData.bgImage || "");
     const childId = `child_${uid.slice(0, 7)}_${Date.now().toString(36)}`;
     const now = Date.now();
     const childData = {
       name: String(name || "子チャット").trim().slice(0, 40),
-      bgImage: parentData.bgImage || "",
+      bgImage: childBg,
       talkId: "",
       parentRoomId,
       isChildRoom: true,
@@ -425,7 +492,7 @@ function makeBackend(db, auth, user, profile) {
     };
     await setDoc(roomRef(childId), childData);
     let batch = writeBatch(db);
-    let writes = 1;
+    let writes = 0;
     const commits = [];
     parentMembersSnap.docs.forEach((memberDoc) => {
       const member = memberDoc.data();
@@ -462,6 +529,78 @@ function makeBackend(db, auth, user, profile) {
     const bgImage = patch.bgImage ? await maybeUploadImage(patch.bgImage, "room-backgrounds") : patch.bgImage;
     await updateDoc(roomRef(roomId), { name: patch.name, bgImage, updatedAtMs: Date.now() });
     return { ...patch, bgImage };
+  }
+
+  async function deleteDocsInChunks(docRefs) {
+    for (let i = 0; i < docRefs.length; i += 450) {
+      const batch = writeBatch(db);
+      docRefs.slice(i, i + 450).forEach((ref) => batch.delete(ref));
+      await batch.commit();
+    }
+  }
+
+  async function deleteSingleRoomTreeDoc(targetId) {
+    const snap = await getDoc(roomRef(targetId));
+    if (!snap.exists()) return;
+    const roomData = snap.data();
+
+    const [membersSnap, messagesSnap, reactionsSnap, schedulesSnap] = await Promise.all([
+      getDocs(collection(db, "rooms", targetId, "members")),
+      getDocs(messagesRef(targetId)),
+      getDocs(collection(db, "rooms", targetId, "reactions")),
+      getDocs(query(schedulesRef(), where("roomId", "==", targetId))).catch(() => ({ docs: [] }))
+    ]);
+
+    const subRefs = [
+      ...messagesSnap.docs.map((d) => d.ref),
+      ...reactionsSnap.docs.map((d) => d.ref),
+      ...schedulesSnap.docs.map((d) => d.ref)
+    ];
+    await deleteDocsInChunks(subRefs);
+
+    const memberRefs = [];
+    membersSnap.docs.forEach((mDoc) => {
+      const memberUid = mDoc.data().uid || mDoc.id;
+      memberRefs.push(membershipRef(memberUid, targetId));
+      memberRefs.push(mDoc.ref);
+    });
+    await deleteDocsInChunks(memberRefs);
+
+    if (roomData.talkId && roomData.createdBy === uid) {
+      await deleteDoc(doc(db, "roomTalkIds", roomData.talkId)).catch(() => {});
+    }
+    await deleteDoc(roomRef(targetId));
+  }
+
+  async function deleteRoom(roomId) {
+    const targetSnap = await getDoc(roomRef(roomId));
+    if (!targetSnap.exists()) return;
+    const targetData = targetSnap.data();
+    if (targetData.createdBy !== uid) {
+      throw new Error("このルームを削除できるのは製作者のみです。");
+    }
+
+    const childIds = new Set();
+    if (!targetData.isChildRoom) {
+      for (const r of roomCache.values()) {
+        if (r.parentRoomId === roomId) childIds.add(r.id);
+      }
+      const parentMessages = await getDocs(messagesRef(roomId));
+      parentMessages.docs.forEach((d) => {
+        const m = d.data();
+        if (m.type === "childChat" && m.childRoomId) childIds.add(m.childRoomId);
+      });
+    }
+
+    // 子チャットを先に削除（親ルーム存在中に isParentRoomOwner 権限で消すため）
+    for (const childId of childIds) {
+      await deleteSingleRoomTreeDoc(childId);
+      stopRoomWatcher(childId);
+    }
+
+    await deleteSingleRoomTreeDoc(roomId);
+    stopRoomWatcher(roomId);
+    publish();
   }
 
   async function joinRoomByTalkId(talkId) {
@@ -502,7 +641,6 @@ function makeBackend(db, auth, user, profile) {
       result = { id: roomId, ...r, memberCount: (Number(r.memberCount) || 0) + 1, alreadyJoined: false };
       return true;
     });
-    // メンバー文書の作成後に人数を更新し、Firestoreルールのメンバー判定と競合しないようにする。
     if (wasAdded) await updateDoc(targetRoom, { memberCount: increment(1) });
     if (!result) throw new Error("ルームに参加できませんでした。");
     return result;
@@ -637,22 +775,61 @@ function makeBackend(db, auth, user, profile) {
     const roomSnap = await getDoc(roomRef(roomId));
     if (!roomSnap.exists() || roomSnap.data().createdBy !== uid) throw new Error("ルーム作成者のみ実行できます。");
     const snapshot = await getDocs(messagesRef(roomId));
-    const commits = [];
-    for (let i = 0; i < snapshot.docs.length; i += 450) {
-      const batch = writeBatch(db);
-      snapshot.docs.slice(i, i + 450).forEach((item) => batch.delete(item.ref));
-      commits.push(batch.commit());
-    }
-    await Promise.all(commits);
+    await deleteDocsInChunks(snapshot.docs.map((item) => item.ref));
     await updateDoc(roomRef(roomId), { commentCount: 0, lastActivityAtMs: Date.now() });
   }
 
   async function leaveRoom(roomId) {
+    const schedulesSnap = await getDocs(query(schedulesRef(), where("roomId", "==", roomId))).catch(() => ({ docs: [] }));
+    const ownSchedules = schedulesSnap.docs.filter((d) => d.data().creatorUid === uid).map((d) => d.ref);
+    if (ownSchedules.length) await deleteDocsInChunks(ownSchedules);
+
     const batch = writeBatch(db);
     batch.delete(memberRef(roomId));
     batch.delete(membershipRef(uid, roomId));
     batch.update(roomRef(roomId), { memberCount: increment(-1) });
     await batch.commit();
+    stopRoomWatcher(roomId);
+    publish();
+  }
+
+  async function createScheduledComment(roomId, { text, triggerType, dailyTime, intervalHours, onceAtMs }) {
+    const cleanText = String(text || "").trim().slice(0, 4000);
+    if (!cleanText) throw new Error("自動送信するコメントを入力してください。");
+    const nowMs = Date.now();
+    const nextRunAtMs = computeNextScheduleMs({ triggerType, dailyTime, intervalHours, onceAtMs }, nowMs);
+    const ref = doc(schedulesRef());
+    const data = {
+      roomId,
+      text: cleanText,
+      triggerType,
+      dailyTime: triggerType === "daily" ? String(dailyTime || "03:00") : "",
+      intervalHours: triggerType === "interval" ? Math.max(1, Math.min(24, Number(intervalHours) || 1)) : 0,
+      onceAtMs: triggerType === "once" ? Number(onceAtMs) : null,
+      nextRunAtMs,
+      enabled: true,
+      creatorUid: uid,
+      creatorId: publicId,
+      creatorName: profile.name,
+      creatorColor: profile.avatarColor,
+      creatorAvatar: profile.avatarImage || "",
+      createdAtMs: nowMs,
+      lastSentAtMs: null
+    };
+    await setDoc(ref, data);
+    return { id: ref.id, ...data };
+  }
+
+  async function toggleScheduledComment(scheduleId, enabled, scheduleData) {
+    const nextRunAtMs = enabled ? computeNextScheduleMs(scheduleData, Date.now()) : null;
+    await updateDoc(doc(db, "scheduledComments", scheduleId), {
+      enabled: Boolean(enabled),
+      nextRunAtMs
+    });
+  }
+
+  async function deleteScheduledComment(scheduleId) {
+    await deleteDoc(doc(db, "scheduledComments", scheduleId));
   }
 
   async function askGemini(roomId, prompt, history) {
@@ -889,6 +1066,7 @@ function makeBackend(db, auth, user, profile) {
     createRoom,
     createChildRoom,
     updateRoom,
+    deleteRoom,
     joinRoomByTalkId,
     setRoomPinned,
     findPublicUserById,
@@ -901,6 +1079,9 @@ function makeBackend(db, auth, user, profile) {
     leaveRoom,
     removeRoomMember,
     clearRoomMessages,
+    createScheduledComment,
+    toggleScheduledComment,
+    deleteScheduledComment,
     askGemini,
     generateStructuredContent,
     toggleLike,
