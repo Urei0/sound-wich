@@ -4381,3 +4381,354 @@ button {
 .user-profile-card>*{position:relative;z-index:1}
 .user-profile-card .user-profile-close{position:absolute;z-index:2}
 .user-profile-backdrop.has-profile-image .user-profile-card::before{opacity:.24}
+
+/* =========================================================
+   ルーレット刷新・SVGアナウンス・重ねリアクション・子チャットスタックカード
+   ========================================================= */
+
+/* 1. ルーレットの修正＆デザイン刷新 */
+.bubble-roulette {
+  min-width: min(264px, 76vw);
+  max-width: 310px;
+  padding: 14px;
+  white-space: normal;
+}
+
+.bubble-roulette .roulette-title {
+  display: block;
+  margin-bottom: 10px;
+  font-size: 13px;
+  font-weight: 700;
+  text-align: center;
+  color: var(--text-main);
+}
+
+.roulette-stage {
+  position: relative;
+  width: min(208px, 62vw);
+  height: min(208px, 62vw);
+  margin: 4px auto 12px;
+}
+
+.roulette-stage .roulette-pointer {
+  position: absolute;
+  top: -7px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 4;
+  width: 0;
+  height: 0;
+  border-left: 9px solid transparent;
+  border-right: 9px solid transparent;
+  border-top: 16px solid #0f172a;
+  filter: drop-shadow(0 2px 2px rgba(255, 255, 255, 0.95));
+  pointer-events: none;
+}
+
+.roulette-stage .roulette-wheel {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  border: none;
+  border-radius: 50%;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
+  transform-origin: center center;
+  transition: none;
+  will-change: transform;
+}
+
+.roulette-wheel-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+}
+
+.roulette-slice-label {
+  fill: #0f172a;
+  font-size: 11px;
+  font-weight: 700;
+  pointer-events: none;
+  user-select: none;
+}
+
+.roulette-stage .roulette-center {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 3;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 3px solid #ffffff;
+  border-radius: 50%;
+  background: #1e293b;
+  color: #ffffff;
+  font-size: 7.5px;
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  box-shadow: 0 2px 8px rgba(15, 23, 42, 0.28);
+  pointer-events: none;
+}
+
+.bubble-roulette .roulette-result-box {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--bg-subtle);
+  font-size: 13px;
+  opacity: 1;
+  transition: background-color 0.25s ease, transform 0.25s ease;
+}
+
+.bubble-roulette .roulette-result-box.is-revealed {
+  background: var(--accent-soft);
+}
+
+.roulette-legend-item.is-winner {
+  color: var(--text-main);
+  font-weight: 700;
+}
+
+/* 2. アナウンスSVGアイコンボタン */
+.yt-announce-btn {
+  border: none;
+  background: transparent;
+  color: var(--text-soft);
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  transition: background-color 0.14s ease, color 0.14s ease;
+}
+
+.yt-announce-btn:hover {
+  background: var(--bg-subtle);
+  color: var(--accent);
+}
+
+.yt-announce-btn.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+}
+
+/* 3. リアクション（重なり最大5個・スマイルボタン・上下左右切れ防止） */
+.reaction-strip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  position: relative;
+  flex-wrap: nowrap;
+  max-width: 100%;
+}
+
+.reaction-chips-stack {
+  display: inline-flex;
+  align-items: center;
+}
+
+.reaction-chips-stack .reaction-chip {
+  position: relative;
+  border: 1.5px solid var(--bg-page);
+  box-shadow: 0 1px 3px rgba(15, 23, 42, 0.1);
+}
+
+.reaction-chips-stack .reaction-chip + .reaction-chip {
+  margin-left: -6px;
+}
+
+.reaction-chips-stack .reaction-chip.is-selected {
+  z-index: 2;
+  border-color: var(--accent);
+}
+
+.reaction-chips-stack .reaction-chip:hover,
+.reaction-chips-stack .reaction-chip:focus-visible {
+  z-index: 4;
+  transform: translateY(-1px) scale(1.04);
+}
+
+.reaction-add-btn {
+  width: 27px;
+  min-width: 27px;
+  height: 27px;
+  padding: 0;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.reaction-pick.is-selected {
+  background: var(--accent-soft);
+  border-color: var(--accent);
+}
+
+.reaction-picker.is-below {
+  top: calc(100% + 7px);
+  bottom: auto;
+}
+
+.message-row.is-me .reaction-picker {
+  left: auto;
+  right: 0;
+}
+
+/* 4. 親チャットの奥にカードが重なる子チャットUI */
+.room-group {
+  display: flex;
+  flex-direction: column;
+  flex-shrink: 0;
+}
+
+.room-card-stack {
+  position: relative;
+  z-index: 1;
+}
+
+.room-card-stack.has-stack-1 {
+  margin-bottom: 7px;
+}
+
+.room-card-stack.has-stack-2 {
+  margin-bottom: 13px;
+}
+
+.room-card-stack .room-card {
+  position: relative;
+  z-index: 3;
+}
+
+.room-stack-back {
+  position: absolute;
+  inset: 0;
+  border-radius: var(--radius-md);
+  pointer-events: none;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  transition: transform 0.18s ease, opacity 0.18s ease;
+}
+
+.room-stack-back.is-layer-1 {
+  z-index: 2;
+  transform: translateY(6px) scale(0.96);
+  opacity: 0.9;
+  filter: brightness(0.86);
+}
+
+.room-stack-back.is-layer-2 {
+  z-index: 1;
+  transform: translateY(12px) scale(0.92);
+  opacity: 0.74;
+  filter: brightness(0.74);
+}
+
+.room-card-stack:hover .room-stack-back.is-layer-1 {
+  transform: translateY(7px) scale(0.965);
+}
+
+.room-card-stack:hover .room-stack-back.is-layer-2 {
+  transform: translateY(14px) scale(0.925);
+}
+
+.room-stack-badge {
+  margin-left: auto;
+  border: none;
+  background: rgba(255, 255, 255, 0.24);
+  -webkit-backdrop-filter: blur(6px);
+  backdrop-filter: blur(6px);
+  color: #ffffff;
+  border-radius: 999px;
+  padding: 2px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  cursor: pointer;
+  transition: background-color 0.14s ease;
+}
+
+.room-stack-badge:hover {
+  background: rgba(255, 255, 255, 0.38);
+}
+
+.room-stack-chevron {
+  transition: transform 0.2s ease;
+}
+
+.room-group.is-expanded .room-stack-chevron {
+  transform: rotate(180deg);
+}
+
+.room-children-accordion {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  pointer-events: none;
+  transition:
+    grid-template-rows 0.22s cubic-bezier(0.16, 1, 0.3, 1),
+    opacity 0.18s ease;
+}
+
+.room-children-accordion.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  pointer-events: auto;
+}
+
+.room-children-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.room-children-list {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 0 2px 16px;
+}
+
+.room-children-list::before {
+  content: "";
+  position: absolute;
+  left: 7px;
+  top: 4px;
+  bottom: 36px;
+  width: 2px;
+  border-radius: 2px;
+  background: var(--border-strong);
+}
+
+.room-child-item {
+  position: relative;
+}
+
+.room-child-item::before {
+  content: "";
+  position: absolute;
+  left: -9px;
+  top: 50%;
+  width: 9px;
+  height: 2px;
+  background: var(--border-strong);
+}
+
+.room-card.is-child-card {
+  height: 74px;
+  padding: 10px 12px;
+}
+
+.room-card.is-child-card .room-card-name {
+  font-size: 14px;
+}
+これで今回の更新ファイル3つ（`firebase-bootstrap.js` / `app.js` / `styles.css`）がすべて揃いました！
+`index.html`、`reaction-assets.js`、`firestore.rules`、`woker.js` は変更不要です。GitHub へ反映後、スーパーリロード（`Ctrl+Shift+R` 等）で動作を確認してみてください。もし気になるところがあればそのまま教えてください！
