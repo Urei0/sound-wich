@@ -750,22 +750,49 @@ function makeBackend(db, auth, user, profile) {
   }
 
   async function toggleReaction(roomId, messageId, reactionId) {
-    const reactionDocId = `${messageId}_${reactionId}_${uid}`;
-    const ref = doc(db, "rooms", roomId, "reactions", reactionDocId);
-    await runTransaction(db, async (tx) => {
-      const snap = await tx.get(ref);
-      if (snap.exists()) {
-        tx.delete(ref);
-      } else {
-        tx.set(ref, {
-          messageId,
-          reactionId,
-          uid,
-          publicId,
-          createdAtMs: Date.now()
-        });
+    const targetDocId = `${messageId}_${reactionId}_${uid}`;
+    const targetRef = doc(db, "rooms", roomId, "reactions", targetDocId);
+    const knownIds = new Set((window.SOUNDWICH_REACTIONS || []).map((item) => item.id));
+    (reactionsCache.get(roomId) || []).forEach((item) => {
+      if (item && item.messageId === messageId && item.uid === uid && item.reactionId) {
+        knownIds.add(item.reactionId);
       }
     });
+    knownIds.add(reactionId);
+    const otherIds = Array.from(knownIds).filter((id) => id !== reactionId);
+
+    const [targetSnap, ...otherSnaps] = await Promise.all([
+      getDoc(targetRef),
+      ...otherIds.map((id) => getDoc(doc(db, "rooms", roomId, "reactions", `${messageId}_${id}_${uid}`)))
+    ]);
+
+    const batch = writeBatch(db);
+    let hasWrite = false;
+
+    otherSnaps.forEach((snap) => {
+      if (snap.exists()) {
+        batch.delete(snap.ref);
+        hasWrite = true;
+      }
+    });
+
+    if (targetSnap.exists()) {
+      batch.delete(targetRef);
+      hasWrite = true;
+    } else {
+      batch.set(targetRef, {
+        messageId,
+        reactionId,
+        uid,
+        publicId,
+        createdAtMs: Date.now()
+      });
+      hasWrite = true;
+    }
+
+    if (hasWrite) {
+      await batch.commit();
+    }
   }
 
   async function confirmPollVote(roomId, messageId, selectedOptionIds) {
@@ -796,7 +823,6 @@ function makeBackend(db, auth, user, profile) {
       tx.update(ref, { poll: { ...poll, isClosed: Boolean(closed) } });
     });
   }
-
 
   async function updateProfile(nextProfile) {
     const avatarImage = await maybeUploadImage(nextProfile.avatarImage, "avatars");
