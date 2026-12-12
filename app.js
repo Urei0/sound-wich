@@ -167,20 +167,7 @@
     }
   ];
 
-  const SAMPLE_CHAT_IMAGE = (() => {
-    const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 360 240">
-      <rect width="360" height="240" fill="#EFECE4"/>
-      <rect x="24" y="24" width="312" height="192" rx="10" fill="#FAF8F3" stroke="#D7D2C5" stroke-width="2"/>
-      <path d="M95 162 L238 118 L244 148 L102 178 Z" fill="#E8D7B9" stroke="#3A3832" stroke-width="3" stroke-linejoin="round"/>
-      <path d="M98 150 C128 140 150 154 176 142 C202 130 220 142 242 130" fill="none" stroke="#5E8C61" stroke-width="6" stroke-linecap="round"/>
-      <path d="M98 136 L192 66 L242 118 L106 146 Z" fill="#F4EAD5" stroke="#3A3832" stroke-width="3" stroke-linejoin="round"/>
-      <text x="180" y="200" text-anchor="middle" font-family="sans-serif" font-size="13" fill="#6F6B61">昼ごはんのサンドウィッチ</text>
-    </svg>`;
-    return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(svg)}`;
-  })();
-
   const AVATAR_COLORS = ["#4285f4", "#34a853", "#ea4335", "#7c3aed", "#0d9488", "#334155"];
-
   const MAX_VISIBLE_READ_AVATARS = 3;
 
   const SAMPLE_READERS = {
@@ -197,210 +184,6 @@
     kobayashi: { name: "小林", initial: "小", color: "#16a34a" },
     yoshida: { name: "吉田", initial: "吉", color: "#dc2626" }
   };
-
-  function createDefaultState() {
-    return {
-      deviceMode: "auto",
-      themePalette: "calm-slate",
-      profile: {
-        id: CURRENT_USER_ID,
-        name: "あんみつ",
-        bio: "サンドウィッチが好きです。",
-        avatarColor: "#4285f4",
-        avatarImage: ""
-      },
-      selectedRoomId: "room-group",
-      isMobileChatOpen: false,
-      rooms: [
-        {
-          id: "room-yagi",
-          talkId: "yagi-01",
-          name: "八木",
-          bgImage: BG_PRESETS[2].value,
-          memberCount: 2,
-          members: [SAMPLE_USERS.user_01, SAMPLE_USERS.user_04],
-          baseCommentOffset: 7,
-          pinned: false
-        },
-        {
-          id: "room-group",
-          talkId: "grp-17",
-          name: "グループ",
-          bgImage: BG_PRESETS[0].value,
-          memberCount: 17,
-          members: [
-            SAMPLE_USERS.user_01,
-            SAMPLE_USERS.user_02,
-            SAMPLE_USERS.user_03,
-            SAMPLE_USERS.user_04
-          ],
-          baseCommentOffset: 1,
-          pinned: false
-        }
-      ],
-      directoryRooms: [
-        {
-          id: "room-cafe",
-          talkId: "cafe-01",
-          name: "ランチ会",
-          bgImage: BG_PRESETS[1].value,
-          memberCount: 6,
-          members: [SAMPLE_USERS.user_05, SAMPLE_USERS.user_02],
-          baseCommentOffset: 0,
-          pinned: false
-        },
-        {
-          id: "room-study",
-          talkId: "study-02",
-          name: "勉強部屋",
-          bgImage: BG_PRESETS[3].value,
-          memberCount: 9,
-          members: [SAMPLE_USERS.user_03, SAMPLE_USERS.user_05],
-          baseCommentOffset: 0,
-          pinned: false
-        }
-      ],
-      messagesByRoom: {
-        "room-cafe": [
-          {
-            id: "m-c1",
-            sender: "加藤",
-            isMe: false,
-            text: "今週のランチ会、サンドウィッチ屋さんどうですか？",
-            time: "12:10",
-            likes: 2,
-            likedByMe: false,
-            readBy: ["yagi", "sato"]
-          }
-        ],
-        "room-study": [
-          {
-            id: "m-s1",
-            sender: "田中",
-            isMe: false,
-            text: "今日の課題の範囲を共有します！",
-            time: "19:00",
-            likes: 1,
-            likedByMe: false,
-            readBy: ["kato"]
-          }
-        ],
-        "room-yagi": [
-          {
-            id: "m-y1",
-            sender: "八木",
-            isMe: false,
-            text: "次の打ち合わせ、何時からにする？",
-            time: "14:12",
-            likes: 1,
-            likedByMe: true,
-            readBy: ["yagi"]
-          },
-          {
-            id: "m-y2",
-            sender: "あんみつ",
-            isMe: true,
-            text: "16時ごろなら大丈夫！資料まとめとくね。",
-            time: "14:15",
-            likes: 0,
-            likedByMe: false,
-            readBy: ["yagi"]
-          },
-          {
-            id: "m-y3",
-            sender: "八木",
-            isMe: false,
-            text: "了解、助かる〜",
-            time: "14:16",
-            likes: 1,
-            likedByMe: false,
-            readBy: []
-          }
-        ],
-        "room-group": [
-          {
-            id: "m-g1",
-            sender: "佐藤",
-            isMe: false,
-            text: "今日の集まり、駅前のカフェで大丈夫ですか？\nhttps://example.com/cafe-map",
-            time: "15:02",
-            likes: 3,
-            likedByMe: true,
-            readBy: ["yagi", "tanaka", "kato", "suzuki", "takahashi", "ito", "watanabe", "yamamoto", "nakamura", "kobayashi"]
-          },
-          {
-            id: "m-g2",
-            sender: "あんみつ",
-            isMe: true,
-            text: "大丈夫です！先に行って席とっておきます。",
-            replyTo: {
-              id: "m-g1",
-              sender: "佐藤",
-              preview: "今日の集まり、駅前のカフェで大丈夫ですか？"
-            },
-            time: "15:05",
-            likes: 0,
-            likedByMe: false,
-            readBy: ["yagi", "sato", "tanaka", "kato", "suzuki", "takahashi"]
-          },
-          {
-            id: "m-g3",
-            sender: "あんみつ",
-            isMe: true,
-            text: "これおすすめだったやつ",
-            time: "15:06",
-            likes: 2,
-            likedByMe: false,
-            readBy: ["sato", "kato"]
-          },
-          {
-            id: "m-g4",
-            roomId: "room-group",
-            type: "image",
-            senderId: "user_03",
-            senderName: "田中",
-            isMe: false,
-            text: "",
-            image: SAMPLE_CHAT_IMAGE,
-            createdAt: "15:08",
-            likes: ["user_01", "user_02", "user_03", "user_04"],
-            replyTo: null,
-            readBy: ["yagi", "sato"]
-          },
-          {
-            id: "msg_1733650000",
-            roomId: "room-group",
-            type: "poll",
-            senderId: "user_02",
-            senderName: "佐藤",
-            isMe: false,
-            createdAt: "15:10",
-            likes: ["user_01"],
-            replyTo: null,
-            readBy: ["yagi", "tanaka"],
-            poll: {
-              question: "次の定例ミーティングの日程は？",
-              allowMultiple: false,
-              isClosed: false,
-              confirmedVoterIds: ["user_02", "user_03"],
-              options: [
-                {
-                  id: "opt_1",
-                  label: "水曜 19:00〜",
-                  voterIds: ["user_02"]
-                },
-                {
-                  id: "opt_2",
-                  label: "金曜 20:00〜",
-                  voterIds: ["user_03"]
-                }
-              ]
-            }
-          }
-        ]
-      }
-    };
-  }
 
   function loadState() {
     let saved = {};
@@ -424,13 +207,13 @@
       isMobileChatOpen: false,
       rooms: [],
       directoryRooms: [],
-      messagesByRoom: {}
+      messagesByRoom: {},
+      schedulesByRoom: {}
     };
   }
 
   function saveState() {
     try {
-      // Firestoreが共有データの正本。localStorageには端末ごとの表示設定だけを保存する。
       localStorage.setItem(STORAGE_KEY, JSON.stringify({
         themePalette: state.themePalette,
         selectedRoomId: state.selectedRoomId || ""
@@ -452,12 +235,11 @@
   let activeTopDrawer = null; // "settings" | "profile" | null
   let activeChatDrawer = null; // "invite" | "room-edit" | null
   let isAnnouncementExpanded = false;
-  let activeComposerDrawer = null; // "poll" | "roulette" | null
+  let activeComposerDrawer = null; // "poll" | "roulette" | "childChat" | "schedule" | null
   let isMobileBarOpen = false;
   let isPcHeaderCollapsed = false;
   let isAddRoomChooserOpen = false;
 
-  // 投票の仮選択（「決定」を押すまで保存・集計しない）
   const MAX_CHAT_IMAGES = 5;
   const COLLAPSE_TEXT_LIMIT = 140;
   const IMAGE_COMPRESS_MAX_DIM = 1280;
@@ -480,14 +262,25 @@
   const rouletteRevealedMsgIds = new Set();
   const expandedParentRoomIds = new Set();
   let openReactionPickerMsgId = null;
+  let openReactionDetailMsgId = null;
+  let draftChildParentId = "";
+  let draftChildBg = BG_PRESETS[0].value;
+  let scheduleTriggerMode = "daily";
+  let isScheduleListOpen = false;
 
-  function closeAllReactionPickers() {
+  function closeAllReactionPopups() {
     openReactionPickerMsgId = null;
+    openReactionDetailMsgId = null;
     document.querySelectorAll(".reaction-picker").forEach((picker) => {
       picker.hidden = true;
       picker.classList.remove("is-below");
     });
+    document.querySelectorAll(".reaction-detail-popover").forEach((pop) => {
+      pop.hidden = true;
+      pop.classList.remove("is-below");
+    });
   }
+
   let didInitialAutoScroll = false;
   let activeMentionMatch = null;
   let suppressNextBubbleClickUntil = 0;
@@ -576,6 +369,7 @@
   const chatRoomIdBtn = document.getElementById("chatRoomIdBtn");
   const openInviteBtn = document.getElementById("openInviteBtn");
   const editCurrentRoomBtn = document.getElementById("editCurrentRoomBtn");
+  const headerRoomActionBtn = document.getElementById("headerRoomActionBtn");
   const mobileOpenSettingsBtn = document.getElementById("mobileOpenSettingsBtn");
   const headerCollapseBtn = document.getElementById("headerCollapseBtn");
 
@@ -595,8 +389,9 @@
   const inlineRoomNameInput = document.getElementById("inlineRoomNameInput");
   const inlineRoomBgFileInput = document.getElementById("inlineRoomBgFileInput");
   const inlineBgPresetGrid = document.getElementById("inlineBgPresetGrid");
+  const leaveRoomBtn = document.getElementById("leaveRoomBtn");
 
-  // アラーム表示セクション
+  // アナウンス表示セクション
   const chatAlarmSection = document.getElementById("chatAlarmSection");
   const chatAlarmBar = document.getElementById("chatAlarmBar");
   const chatAlarmTimeEl = document.getElementById("chatAlarmTime");
@@ -629,16 +424,10 @@
   const openComposerPlusBtn = document.getElementById("openComposerPlusBtn");
   const menuImageBtn = document.getElementById("menuImageBtn");
   const openRouletteDrawerBtn = document.getElementById("openRouletteDrawerBtn");
+  const openScheduleDrawerBtn = document.getElementById("openScheduleDrawerBtn");
   const openChildChatBtn = document.getElementById("openChildChatBtn");
-  const rouletteDrawerWrap = document.getElementById("rouletteDrawerWrap");
-  const rouletteForm = document.getElementById("rouletteForm");
-  const closeRouletteDrawerBtn = document.getElementById("closeRouletteDrawerBtn");
-  const rouletteTitleInput = document.getElementById("rouletteTitleInput");
-  const rouletteOptionsList = document.getElementById("rouletteOptionsList");
-  const addRouletteOptionBtn = document.getElementById("addRouletteOptionBtn");
-  const rouletteFormError = document.getElementById("rouletteFormError");
 
-  // インライン投票作成フォーム＆インラインアラーム作成フォーム
+  // 投票・ルーレット・子チャット・予約コメント作成ドロワー
   const pollDrawerWrap = document.getElementById("pollDrawerWrap");
   const pollForm = document.getElementById("pollForm");
   const closePollDrawerBtn = document.getElementById("closePollDrawerBtn");
@@ -648,7 +437,41 @@
   const pollAllowMultipleInput = document.getElementById("pollAllowMultipleInput");
   const pollFormError = document.getElementById("pollFormError");
 
-  // 画像ビューア
+  const rouletteDrawerWrap = document.getElementById("rouletteDrawerWrap");
+  const rouletteForm = document.getElementById("rouletteForm");
+  const closeRouletteDrawerBtn = document.getElementById("closeRouletteDrawerBtn");
+  const rouletteTitleInput = document.getElementById("rouletteTitleInput");
+  const rouletteOptionsList = document.getElementById("rouletteOptionsList");
+  const addRouletteOptionBtn = document.getElementById("addRouletteOptionBtn");
+  const rouletteFormError = document.getElementById("rouletteFormError");
+
+  const childChatDrawerWrap = document.getElementById("childChatDrawerWrap");
+  const childChatForm = document.getElementById("childChatForm");
+  const childChatParentLabel = document.getElementById("childChatParentLabel");
+  const closeChildChatDrawerBtn = document.getElementById("closeChildChatDrawerBtn");
+  const childChatNameInput = document.getElementById("childChatNameInput");
+  const childBgPresetGrid = document.getElementById("childBgPresetGrid");
+  const childChatSubmitBtn = document.getElementById("childChatSubmitBtn");
+  const childChatFormError = document.getElementById("childChatFormError");
+
+  const scheduleDrawerWrap = document.getElementById("scheduleDrawerWrap");
+  const scheduleForm = document.getElementById("scheduleForm");
+  const closeScheduleDrawerBtn = document.getElementById("closeScheduleDrawerBtn");
+  const scheduleTextInput = document.getElementById("scheduleTextInput");
+  const scheduleTriggerTabs = document.getElementById("scheduleTriggerTabs");
+  const scheduleDailyPanel = document.getElementById("scheduleDailyPanel");
+  const scheduleDailyTimeInput = document.getElementById("scheduleDailyTimeInput");
+  const scheduleIntervalPanel = document.getElementById("scheduleIntervalPanel");
+  const scheduleIntervalHoursInput = document.getElementById("scheduleIntervalHoursInput");
+  const scheduleOncePanel = document.getElementById("scheduleOncePanel");
+  const scheduleOnceDatetimeInput = document.getElementById("scheduleOnceDatetimeInput");
+  const toggleScheduleListBtn = document.getElementById("toggleScheduleListBtn");
+  const scheduleSubmitBtn = document.getElementById("scheduleSubmitBtn");
+  const scheduleFormError = document.getElementById("scheduleFormError");
+  const scheduleListWrap = document.getElementById("scheduleListWrap");
+  const scheduleListEl = document.getElementById("scheduleList");
+
+  // 画像ビューア・プロフィールモーダル
   const imageViewerModal = document.getElementById("imageViewerModal");
   const imageViewerImg = document.getElementById("imageViewerImg");
   const closeImageViewerBtn = document.getElementById("closeImageViewerBtn");
@@ -671,7 +494,10 @@
     return window.innerWidth <= 768;
   }
 
-  // 空白文字・ゼロ幅スペースを除去し、空メッセージの判定を安定させる
+  function isRoomOwnerUser(room) {
+    return Boolean(room && room.createdBy && room.createdBy === window.SoundwichAuth.uid);
+  }
+
   function normalizeMessageText(str) {
     return (str || "").replace(/[\u200B-\u200D\uFEFF]/g, "").trim();
   }
@@ -746,7 +572,6 @@
     });
   }
 
-  // 画像をリサイズ＆圧縮して DataURL 化する
   async function compressImageFile(
     file,
     maxDim = IMAGE_COMPRESS_MAX_DIM,
@@ -812,8 +637,6 @@
     }
   }
 
-  // 既読アイコン用の情報を作る。ルームのメンバー情報（名前・色・画像）をそのまま使う。
-  // メンバー一覧にいない人（ルームを抜けた人など）は、画像や色が分からないので灰色の丸（left: true）で表す。
   function resolveReaderInfo(entry, room = null) {
     if (!entry) return null;
     if (typeof entry === "object") {
@@ -829,6 +652,15 @@
     }
     const key = String(entry).trim();
     if (!key) return null;
+    if (key === CURRENT_USER_ID) {
+      return {
+        id: CURRENT_USER_ID,
+        name: state.profile.name || "あなた",
+        initial: String(state.profile.name || "あ").slice(0, 1),
+        color: state.profile.avatarColor || AVATAR_COLORS[0],
+        image: state.profile.avatarImage || ""
+      };
+    }
     const roomMember = room && Array.isArray(room.members)
       ? room.members.find((member) => member && member.id === key)
       : null;
@@ -846,7 +678,6 @@
       const u = SAMPLE_USERS[key];
       return { name: u.name, initial: u.name.charAt(0), color: u.color };
     }
-    // メンバー一覧が読み込み済みなのに見つからない = ルームを抜けた人など → 灰色の丸
     if (room && Array.isArray(room.members) && room.members.length > 0) {
       return { id: key, name: "退出済みのメンバー", initial: "", color: "#c4c9d1", image: "", left: true };
     }
@@ -858,7 +689,6 @@
     };
   }
 
-  // 既読アイコン（丸）にユーザーの画像・色・頭文字を反映する。
   function applyReaderAvatar(dot, reader) {
     if (reader.left) {
       dot.classList.add("is-left");
@@ -867,7 +697,6 @@
       dot.textContent = "";
       return;
     }
-    // 画像があれば画像、なければ色＋頭文字（他のアバターと同じ renderAvatarElement を使う）
     renderAvatarElement(dot, {
       name: reader.initial || reader.name,
       color: reader.color,
@@ -875,8 +704,6 @@
     });
   }
 
-  // 既読アイコンをクリック/タップ/キー操作でプロフィール表示できるようにする。
-  // ダイアログに渡す仮の表示内容（名前・色・画像）は WeakMap に保持し、開いた後に公開プロフィールで更新される。
   const readerProfileData = new WeakMap();
   function makeReaderAvatarClickable(dot, reader) {
     if (!reader || !reader.id) return;
@@ -1196,13 +1023,12 @@
           el.style.setProperty("--selected-ring-color", darkColor);
         }
       } catch {
-        // 外部CORS画像などでCanvas読み取り不可の場合はフォールバックを使用
+        // ignore CORS canvas errors
       }
     };
     img.src = targetBg;
   }
 
-  // 背景適用ヘルパー（上下グラデーション・単色・画像すべてに対応）
   function applyRoomBackground(el, bgValue) {
     if (!bgValue) {
       el.style.background = BG_PRESETS[0].value;
@@ -1227,7 +1053,6 @@
     applySelectedRingColor(el, bgValue);
   }
 
-  // 4色パレットの適用
   function applyThemePalette(paletteId) {
     const palette = THEME_PALETTES.find((p) => p.id === paletteId) || THEME_PALETTES[0];
     const t = palette.tokens;
@@ -1300,7 +1125,6 @@
     });
   }
 
-  // トップドロワー（設定 / プロフィール）
   function setTopDrawer(mode) {
     activeTopDrawer = activeTopDrawer === mode ? null : mode;
     if (!activeTopDrawer) {
@@ -1330,50 +1154,6 @@
     topInlineDrawer.setAttribute("aria-hidden", "false");
   }
 
-  // URLを青色のクリック可能なリンクとして描画する
-  function appendTextWithLinks(container, text) {
-    const urlRegex = /(https?:\/\/[^\s<>"'「」『』（）()]+)/g;
-    let lastIndex = 0;
-    let match;
-
-    while ((match = urlRegex.exec(text)) !== null) {
-      if (match.index > lastIndex) {
-        container.appendChild(document.createTextNode(text.slice(lastIndex, match.index)));
-      }
-      let rawUrl = match[0];
-      let trailing = "";
-      const trailMatch = rawUrl.match(/[。、.,!?！？]+$/);
-      if (trailMatch) {
-        trailing = trailMatch[0];
-        rawUrl = rawUrl.slice(0, rawUrl.length - trailing.length);
-      }
-
-      if (rawUrl) {
-        const link = document.createElement("a");
-        link.className = "chat-link";
-        link.href = rawUrl;
-        link.target = "_blank";
-        link.rel = "noopener noreferrer";
-        link.textContent = rawUrl;
-        container.appendChild(link);
-      }
-      if (trailing) {
-        container.appendChild(document.createTextNode(trailing));
-      }
-      lastIndex = urlRegex.lastIndex;
-    }
-
-    if (lastIndex < text.length) {
-      container.appendChild(document.createTextNode(text.slice(lastIndex)));
-    }
-  }
-
-  function escapeRegExp(str) {
-    return str.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-  }
-
-  // 投稿本文はHTMLとして挿入せず、<b>...</b> / **...** のみ安全に太字化する。
-  // URLと@メンションもDOM要素として組み立てるため、任意HTMLは実行されない。
   function appendMessageInlineTokens(container, value, room) {
     const text = String(value || "");
     const tokenRegex = /(https?:\/\/[^\s<>"'「」『』（）()]+|@[\p{L}\p{N}_-]+)/gu;
@@ -1447,7 +1227,6 @@
     const members = (room.members || []).filter((member) => member.id !== CURRENT_USER_ID)
       .filter((member) => !queryText || String(member.name || "").toLocaleLowerCase().includes(queryText) || String(member.id || "").toLocaleLowerCase().includes(queryText))
       .slice(0, 8);
-    // 「@」だけ、または「@g」「@gem」「@ジェミニ」などでGemini候補も表示する
     const showGemini = !queryText || "gemini".startsWith(queryText) || "gemeni".startsWith(queryText) || "ジェミニ".startsWith(queryText);
     if (!members.length && !showGemini) { hideMentionSuggestions(); return; }
     activeMentionMatch = candidate;
@@ -1466,7 +1245,6 @@
       const geminiNote = document.createElement("small");
       geminiNote.textContent = "AIに質問";
       geminiButton.append(geminiAvatar, geminiLabel, geminiNote);
-      // mousedownでpreventDefaultし、入力欄のblurで候補が先に消えるのを防ぐ
       geminiButton.addEventListener("mousedown", (event) => event.preventDefault());
       geminiButton.addEventListener("click", () => {
         const current = activeMentionMatch;
@@ -1509,7 +1287,6 @@
     mentionSuggestionsEl.hidden = false;
   }
 
-  // コメントに付けたアナウンスを、チャット上部へ表示する。
   function getRoomAnnouncements(roomId) {
     return (state.messagesByRoom[roomId] || [])
       .filter((msg) => msg.isAnnouncement && hasMessageContent(msg))
@@ -1598,9 +1375,6 @@
     }
   }
 
-  // Geminiアイコン（白い円＋提供SVGの青→紫→ピンクのグラデーションのスパーク）。
-  // 回転・拡大アニメーションは styles.css の .gemini-icon__star で行う。
-  // グラデーションIDは複数アイコンが同時に存在しても衝突しないよう連番にする。
   let geminiIconSeq = 0;
   function createGeminiIconElement(extraClass = "") {
     const gradId = `geminiGrad${++geminiIconSeq}`;
@@ -1692,12 +1466,10 @@
   }
 
   function renderDeviceMode() {
-    // 表示は常に自動判定。CSSの @media と幅判定に合わせる。
     state.deviceMode = "auto";
     viewportStage.setAttribute("data-device", "auto");
   }
 
-  // グラス風屈折マップ生成（Chromium向け SDF リフラクション）
   function makeDisplacementMap(w, h, r, bezel) {
     const canvas = document.createElement("canvas");
     canvas.width = w;
@@ -1876,6 +1648,68 @@
     }
   }
 
+  async function handleRoomDeleteOrLeave(roomId) {
+    const room = state.rooms.find((item) => item.id === roomId);
+    if (!room) return;
+    const isOwner = isRoomOwnerUser(room);
+
+    if (isOwner) {
+      const hasChildren = !room.isChildRoom && state.rooms.some((r) => r.parentRoomId === room.id);
+      const confirmMsg = hasChildren
+        ? `「${room.name}」を完全に削除しますか？\n中の子チャット・メッセージ・予約コメントも全員の画面から削除され、元に戻せません。`
+        : `「${room.name}」を完全に削除しますか？\nすべてのメッセージ・予約コメントも全員の画面から削除され、元に戻せません。`;
+      if (!confirm(confirmMsg)) return;
+      try {
+        await BACKEND.deleteRoom(room.id);
+        const removedIds = new Set([room.id]);
+        if (!room.isChildRoom) {
+          state.rooms.forEach((r) => {
+            if (r.parentRoomId === room.id) removedIds.add(r.id);
+          });
+        }
+        state.rooms = state.rooms.filter((item) => !removedIds.has(item.id));
+        removedIds.forEach((id) => {
+          delete state.messagesByRoom[id];
+          delete state.schedulesByRoom[id];
+        });
+        if (removedIds.has(state.selectedRoomId)) {
+          state.selectedRoomId = state.rooms[0]?.id || "";
+          if (!state.selectedRoomId || isMobileLayoutActive()) state.isMobileChatOpen = false;
+        }
+        saveState();
+        setChatDrawer(null);
+        setComposerDrawer(null);
+        renderRoomList();
+        renderChatPane();
+      } catch (error) {
+        alert(`削除できませんでした: ${error.message}`);
+      }
+      return;
+    }
+
+    const leaveMsg = room.isChildRoom
+      ? `子チャット「${room.name}」から退出しますか？`
+      : `「${room.name}」から退出しますか？\n再参加するにはトークIDが必要です。`;
+    if (!confirm(leaveMsg)) return;
+    try {
+      await BACKEND.leaveRoom(room.id);
+      state.rooms = state.rooms.filter((item) => item.id !== room.id);
+      delete state.messagesByRoom[room.id];
+      delete state.schedulesByRoom[room.id];
+      if (state.selectedRoomId === room.id) {
+        state.selectedRoomId = state.rooms[0]?.id || "";
+        if (!state.selectedRoomId || isMobileLayoutActive()) state.isMobileChatOpen = false;
+      }
+      saveState();
+      setChatDrawer(null);
+      setComposerDrawer(null);
+      renderRoomList();
+      renderChatPane();
+    } catch (error) {
+      alert(`ルームから退出できませんでした: ${error.message}`);
+    }
+  }
+
   function buildRoomHierarchy() {
     const ordered = getOrderedRooms();
     const roomById = new Map(ordered.map((r) => [r.id, r]));
@@ -1912,8 +1746,12 @@
     renderRoomList();
   }
 
+  const TRASH_SVG = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>`;
+  const LEAVE_SVG = `<svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>`;
+
   function createRoomCardElement(room, { children = [], isExpanded = false, isChild = false } = {}) {
     const hasChildren = !isChild && children.length > 0;
+    const isOwner = isRoomOwnerUser(room);
     const card = document.createElement("div");
     card.className =
       "room-card" +
@@ -1938,7 +1776,13 @@
             ${
               isChild
                 ? ""
-                : `<button type="button" class="pin-btn ${room.pinned ? "is-pinned" : ""}" title="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-label="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-pressed="${Boolean(room.pinned)}">
+                : `<button type="button" class="room-card-add-child" title="子チャットを追加" aria-label="子チャットを追加">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
+                      <line x1="12" y1="5" x2="12" y2="19"></line>
+                      <line x1="5" y1="12" x2="19" y2="12"></line>
+                    </svg>
+                  </button>
+                  <button type="button" class="pin-btn ${room.pinned ? "is-pinned" : ""}" title="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-label="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-pressed="${Boolean(room.pinned)}">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path d="M12 17v5"></path>
                       <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
@@ -1950,6 +1794,9 @@
                 <path d="M12 20h9"></path>
                 <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
               </svg>
+            </button>
+            <button type="button" class="room-card-danger ${isOwner ? "is-delete" : "is-leave"}" title="${isOwner ? "ルームを削除" : "ルームから退出"}" aria-label="${isOwner ? "ルームを削除" : "ルームから退出"}">
+              ${isOwner ? TRASH_SVG : LEAVE_SVG}
             </button>
           </div>
         </div>
@@ -2012,7 +1859,7 @@
     };
 
     card.addEventListener("click", (e) => {
-      if (e.target.closest(".room-card-edit") || e.target.closest(".pin-btn") || e.target.closest(".room-stack-badge")) return;
+      if (e.target.closest(".room-card-edit, .pin-btn, .room-stack-badge, .room-card-danger, .room-card-add-child")) return;
       handleCardActivate();
     });
 
@@ -2031,6 +1878,14 @@
       });
     }
 
+    const addChildBtn = card.querySelector(".room-card-add-child");
+    if (addChildBtn) {
+      addChildBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        openChildChatDrawer(room.id);
+      });
+    }
+
     const pinBtn = card.querySelector(".pin-btn");
     if (pinBtn) {
       pinBtn.addEventListener("click", (e) => {
@@ -2042,6 +1897,11 @@
     card.querySelector(".room-card-edit").addEventListener("click", (e) => {
       e.stopPropagation();
       openSidebarRoomPanel("edit", room.id);
+    });
+
+    card.querySelector(".room-card-danger").addEventListener("click", (e) => {
+      e.stopPropagation();
+      handleRoomDeleteOrLeave(room.id);
     });
 
     return card;
@@ -2116,6 +1976,44 @@
     });
   }
 
+  function updateHeaderRoomActionButtons(room) {
+    const isOwner = isRoomOwnerUser(room);
+    if (headerRoomActionBtn) {
+      headerRoomActionBtn.innerHTML = isOwner
+        ? `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"></polyline><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"></path><path d="M10 11v6"></path><path d="M14 11v6"></path><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"></path></svg>`
+        : `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>`;
+      headerRoomActionBtn.title = isOwner ? "このルームを削除" : "このルームから退出";
+      headerRoomActionBtn.setAttribute("aria-label", isOwner ? "このルームを削除" : "このルームから退出");
+    }
+    if (leaveRoomBtn) {
+      leaveRoomBtn.textContent = isOwner ? "このルームを削除（全員から消去）" : "このルームから退出";
+    }
+  }
+
+  function getMessageReactionEntries(msg) {
+    const assets = window.SOUNDWICH_REACTIONS || [];
+    const assetMap = new Map(assets.map((a) => [a.id, a]));
+    if (Array.isArray(msg.reactionDetails) && msg.reactionDetails.length > 0) {
+      return msg.reactionDetails
+        .filter((d) => d && assetMap.has(d.reactionId) && d.publicId)
+        .map((d) => ({
+          reactionId: d.reactionId,
+          publicId: d.publicId,
+          asset: assetMap.get(d.reactionId)
+        }));
+    }
+    const entries = [];
+    const raw = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
+    Object.entries(raw).forEach(([reactionId, users]) => {
+      const asset = assetMap.get(reactionId);
+      if (!asset || !Array.isArray(users)) return;
+      users.forEach((publicId) => {
+        if (publicId) entries.push({ reactionId, publicId, asset });
+      });
+    });
+    return entries;
+  }
+
   function renderChatPane() {
     const room = state.rooms.find((r) => r.id === state.selectedRoomId) || state.rooms[0];
     if (!room) {
@@ -2123,6 +2021,7 @@
       chatRoomTitleEl.textContent = "ルーム未選択";
       chatRoomSubEl.textContent = "";
       chatRoomIdBtn.hidden = true;
+      if (headerRoomActionBtn) headerRoomActionBtn.hidden = true;
       chatMessagesEl.innerHTML = "";
       const empty = document.createElement("div");
       empty.className = "chat-empty-state";
@@ -2133,7 +2032,8 @@
       renderHeaderStateClasses();
       return;
     }
-    chatRoomIdBtn.hidden = false;
+    chatRoomIdBtn.hidden = Boolean(room.isChildRoom || !room.talkId);
+    if (headerRoomActionBtn) headerRoomActionBtn.hidden = false;
     state.selectedRoomId = room.id;
     appMain.classList.toggle("is-chat-open", Boolean(state.isMobileChatOpen));
     renderHeaderStateClasses();
@@ -2142,6 +2042,7 @@
     if (openChildChatBtn) openChildChatBtn.hidden = Boolean(room.isChildRoom);
     chatRoomIdBtn.textContent = `ID: ${room.talkId || room.id}`;
     chatRoomSubEl.textContent = Number(room.memberCount) > 0 ? `${room.memberCount}人` : "";
+    updateHeaderRoomActionButtons(room);
 
     renderAnnouncementSection();
     closeMobileActionMenu();
@@ -2163,7 +2064,6 @@
         return;
       }
 
-      // 空白コメントは描画対象外にする
       if (!hasMessageContent(msg)) return;
 
       const isAssistant = msg.senderType === "assistant" || msg.type === "assistant";
@@ -2333,41 +2233,97 @@
       wrap.appendChild(bubble);
       bodyTarget.appendChild(wrap);
 
-      // コメントの下：リアクション・返信・アナウンス・編集/削除・既読
+      // コメントの下：LINE風大きめ枠なし重ねリアクション（数字なし・最大5個・タップで詳細）＋スマイル＋返信＋アナウンスSVG
       const metaRow = document.createElement("div");
       metaRow.className = "comment-meta-row";
 
       const reactionStrip = document.createElement("div");
       reactionStrip.className = "reaction-strip";
       const currentReactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
-      const visibleReactionEntries = Object.entries(currentReactions)
-        .filter(([reactionId, users]) =>
-          (window.SOUNDWICH_REACTIONS || []).some((item) => item.id === reactionId) &&
-          Array.isArray(users) &&
-          users.length > 0
-        )
-        .sort((a, b) => b[1].length - a[1].length)
-        .slice(0, 5);
+      const allReactionEntries = getMessageReactionEntries(msg);
+      const visibleReactionEntries = allReactionEntries.slice(0, 5);
 
       if (visibleReactionEntries.length > 0) {
-        const chipsStack = document.createElement("div");
-        chipsStack.className = "reaction-chips-stack";
-        visibleReactionEntries.forEach(([reactionId, users]) => {
-          const asset = (window.SOUNDWICH_REACTIONS || []).find((item) => item.id === reactionId);
-          if (!asset) return;
-          const reactionBtn = document.createElement("button");
-          reactionBtn.type = "button";
-          reactionBtn.className = "reaction-chip" + (users.includes(CURRENT_USER_ID) ? " is-selected" : "");
-          reactionBtn.title = asset.name;
-          reactionBtn.setAttribute("aria-label", `${asset.name} ${users.length}件`);
-          reactionBtn.appendChild(createReactionCanvas(asset));
-          const count = document.createElement("span");
-          count.textContent = String(users.length);
-          reactionBtn.appendChild(count);
-          reactionBtn.addEventListener("click", () => toggleMessageReaction(room.id, msg, reactionId));
-          chipsStack.appendChild(reactionBtn);
+        const stackWrap = document.createElement("div");
+        stackWrap.className = "reaction-stack-wrap";
+
+        const stackBtn = document.createElement("button");
+        stackBtn.type = "button";
+        stackBtn.className = "reaction-stack-btn";
+        stackBtn.title = "タップしてリアクションした人を見る";
+        stackBtn.setAttribute("aria-label", `リアクション ${allReactionEntries.length}件の詳細を見る`);
+        stackBtn.setAttribute("aria-expanded", String(openReactionDetailMsgId === msg.id));
+
+        visibleReactionEntries.forEach((entry) => {
+          const iconSpan = document.createElement("span");
+          iconSpan.className = "reaction-overlap-icon" + (entry.publicId === CURRENT_USER_ID ? " is-mine" : "");
+          iconSpan.appendChild(createReactionCanvas(entry.asset));
+          stackBtn.appendChild(iconSpan);
         });
-        reactionStrip.appendChild(chipsStack);
+
+        const detailPopover = document.createElement("div");
+        detailPopover.className = "reaction-detail-popover";
+        detailPopover.hidden = openReactionDetailMsgId !== msg.id;
+
+        const buildDetailItems = () => {
+          detailPopover.innerHTML = "";
+          const head = document.createElement("div");
+          head.className = "reaction-detail-head";
+          head.textContent = `リアクション (${allReactionEntries.length})`;
+          detailPopover.appendChild(head);
+
+          allReactionEntries.forEach((entry) => {
+            const reader = resolveReaderInfo(entry.publicId, room) || { name: entry.publicId, color: AVATAR_COLORS[0], image: "" };
+            const rowItem = document.createElement("div");
+            rowItem.className = "reaction-detail-row" + (entry.publicId === CURRENT_USER_ID ? " is-mine" : "");
+
+            const av = document.createElement("span");
+            av.className = "reaction-detail-avatar";
+            applyReaderAvatar(av, reader);
+
+            const nameSpan = document.createElement("span");
+            nameSpan.className = "reaction-detail-name";
+            nameSpan.textContent = entry.publicId === CURRENT_USER_ID ? `${reader.name}（あなた）` : reader.name;
+
+            const reactIcon = createReactionCanvas(entry.asset);
+            reactIcon.classList.add("reaction-detail-emoji");
+
+            rowItem.append(av, nameSpan, reactIcon);
+
+            if (entry.publicId === CURRENT_USER_ID) {
+              const removeBtn = document.createElement("button");
+              removeBtn.type = "button";
+              removeBtn.className = "reaction-detail-remove";
+              removeBtn.textContent = "解除";
+              removeBtn.addEventListener("click", (ev) => {
+                ev.stopPropagation();
+                closeAllReactionPopups();
+                toggleMessageReaction(room.id, msg, entry.reactionId);
+              });
+              rowItem.appendChild(removeBtn);
+            }
+            detailPopover.appendChild(rowItem);
+          });
+        };
+
+        if (!detailPopover.hidden) buildDetailItems();
+
+        stackBtn.addEventListener("click", (ev) => {
+          ev.stopPropagation();
+          const willOpen = detailPopover.hidden;
+          closeAllReactionPopups();
+          if (willOpen) {
+            buildDetailItems();
+            openReactionDetailMsgId = msg.id;
+            const btnRect = stackBtn.getBoundingClientRect();
+            const listRect = chatMessagesEl.getBoundingClientRect();
+            detailPopover.classList.toggle("is-below", btnRect.top - listRect.top < 140);
+            detailPopover.hidden = false;
+          }
+        });
+
+        stackWrap.append(stackBtn, detailPopover);
+        reactionStrip.appendChild(stackWrap);
       }
 
       const addReactionBtn = document.createElement("button");
@@ -2375,7 +2331,7 @@
       addReactionBtn.className = "reaction-add-btn";
       addReactionBtn.title = "リアクションを追加";
       addReactionBtn.setAttribute("aria-label", "リアクションを追加");
-      addReactionBtn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"></path><circle cx="9.25" cy="9.75" r="0.85" fill="currentColor" stroke="none"></circle><circle cx="14.75" cy="9.75" r="0.85" fill="currentColor" stroke="none"></circle></svg>`;
+      addReactionBtn.innerHTML = `<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"></path><circle cx="9.25" cy="9.75" r="0.85" fill="currentColor" stroke="none"></circle><circle cx="14.75" cy="9.75" r="0.85" fill="currentColor" stroke="none"></circle></svg>`;
 
       const reactionPicker = document.createElement("div");
       reactionPicker.className = "reaction-picker";
@@ -2394,7 +2350,7 @@
           pick.appendChild(createReactionCanvas(asset));
           pick.addEventListener("click", (ev) => {
             ev.stopPropagation();
-            closeAllReactionPickers();
+            closeAllReactionPopups();
             toggleMessageReaction(room.id, msg, asset.id);
           });
           reactionPicker.appendChild(pick);
@@ -2406,7 +2362,7 @@
       addReactionBtn.addEventListener("click", (ev) => {
         ev.stopPropagation();
         const willOpen = reactionPicker.hidden;
-        closeAllReactionPickers();
+        closeAllReactionPopups();
         if (willOpen) {
           buildReactionPickerItems();
           openReactionPickerMsgId = msg.id;
@@ -2512,7 +2468,8 @@
         if (msgTime) {
           const timeEl = document.createElement("span");
           timeEl.className = "message-time";
-          timeEl.textContent = msg.edited ? `${msgTime} · 編集済み` : msgTime;
+          const prefix = msg.isScheduled ? "予約 · " : "";
+          timeEl.textContent = msg.edited ? `${prefix}${msgTime} · 編集済み` : `${prefix}${msgTime}`;
           receiptRow.appendChild(timeEl);
         }
         metaRow.appendChild(receiptRow);
@@ -2577,6 +2534,7 @@
 
   async function toggleMessageReaction(roomId, msg, reactionId) {
     const previousReactions = JSON.parse(JSON.stringify(msg.reactions || {}));
+    const previousDetails = JSON.parse(JSON.stringify(msg.reactionDetails || []));
     const prevEntries = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
     const alreadyHadThis = Array.isArray(prevEntries[reactionId]) && prevEntries[reactionId].includes(CURRENT_USER_ID);
     const reactions = {};
@@ -2587,17 +2545,28 @@
       if (filtered.length > 0) reactions[key] = filtered;
     });
 
+    const nextDetails = (Array.isArray(msg.reactionDetails) ? msg.reactionDetails : [])
+      .filter((item) => item && item.publicId !== CURRENT_USER_ID);
+
     if (!alreadyHadThis) {
       reactions[reactionId] = [...(reactions[reactionId] || []), CURRENT_USER_ID];
+      nextDetails.push({
+        reactionId,
+        publicId: CURRENT_USER_ID,
+        uid: window.SoundwichAuth.uid,
+        createdAtMs: Date.now()
+      });
     }
 
     msg.reactions = reactions;
-    closeAllReactionPickers();
+    msg.reactionDetails = nextDetails;
+    closeAllReactionPopups();
     renderChatPane();
     try {
       await BACKEND.toggleReaction(roomId, msg.id, reactionId);
     } catch (error) {
       msg.reactions = previousReactions;
+      msg.reactionDetails = previousDetails;
       renderChatPane();
       alert(`リアクションを保存できませんでした: ${error.message}`);
     }
@@ -2929,7 +2898,7 @@
     state.isMobileChatOpen = true;
     isMobileBarOpen = false;
     isAnnouncementExpanded = false;
-    closeAllReactionPickers();
+    closeAllReactionPopups();
     setAddRoomChooser(false);
     setTopDrawer(null);
     setChatDrawer(null);
@@ -2947,7 +2916,7 @@
   function returnToRoomList() {
     state.isMobileChatOpen = false;
     isMobileBarOpen = false;
-    closeAllReactionPickers();
+    closeAllReactionPopups();
     setTopDrawer(null);
     setChatDrawer(null);
     setComposerDrawer(null);
@@ -2991,27 +2960,6 @@
     }
   }
 
-  async function leaveCurrentRoom() {
-    const room = state.rooms.find((item) => item.id === state.selectedRoomId);
-    if (!room) return;
-    const confirmed = confirm(`「${room.name}」から退出しますか？再参加するにはトークIDが必要です。`);
-    if (!confirmed) return;
-    try {
-      await BACKEND.leaveRoom(room.id);
-      state.rooms = state.rooms.filter((item) => item.id !== room.id);
-      delete state.messagesByRoom[room.id];
-      state.selectedRoomId = state.rooms[0]?.id || "";
-      state.isMobileChatOpen = false;
-      saveState();
-      setChatDrawer(null);
-      renderRoomList();
-      renderChatPane();
-    } catch (error) {
-      alert(`ルームから退出できませんでした: ${error.message}`);
-    }
-  }
-
-  // Geminiへ送る会話履歴の最大件数（少ないほど応答が速い。Worker側の MAX_HISTORY_ITEMS と揃える）
   const GEMINI_HISTORY_LIMIT = 12;
 
   function getGeminiCommand(text) {
@@ -3024,7 +2972,6 @@
     const roomId = state.selectedRoomId;
     const room = state.rooms.find((item) => item.id === roomId);
     if (!room) return false;
-    // 履歴は「今回の質問を投稿する前」に作る（質問が履歴と promptText の両方に入って二重送信されるのを防ぐ）
     const history = (state.messagesByRoom[roomId] || []).filter((item) => normalizeMessageText(item.text) && item.type !== "system")
       .slice(-GEMINI_HISTORY_LIMIT).map((item) => ({ name: item.senderName || (item.senderType === "assistant" ? "Gemini" : "ユーザー"), text: item.text }));
     const accepted = confirm(`Geminiに質問します。
@@ -3035,9 +2982,8 @@
 
 続行しますか？`);
     if (!accepted) return false;
-    // 質問を通常のチャットメッセージとして投稿・保存する（既存の sendMessage → BACKEND.saveMessage を再利用）
     const posted = await sendMessage({ text: questionText });
-    if (!posted) return false; // 送信失敗時は sendMessage 側でアラート済み。入力内容は残す。
+    if (!posted) return false;
     geminiPendingRoomIds.add(roomId);
     renderChatPane();
     scrollChatToBottom();
@@ -3258,24 +3204,41 @@
     catch (error) { state.messagesByRoom[roomId] = state.messagesByRoom[roomId].filter((m) => m.id !== msg.id); renderChatPane(); alert(`ルーレットを送信できませんでした: ${error.message}`); }
   }
 
-  async function createChildChat() {
-    const parent = state.rooms.find((room) => room.id === state.selectedRoomId);
-    if (!parent) { alert("親ルームを開いてから作成してください。"); return; }
-    const name = window.prompt("子チャットの名前を入力してください", `${parent.name} の子チャット`);
-    if (name === null) return;
-    const cleanName = name.trim().slice(0, 40);
-    if (!cleanName) { alert("名前を入力してください。"); return; }
-    try {
-      const child = await BACKEND.createChildRoom(parent.id, cleanName);
-      const card = { id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`, roomId: parent.id, type: "childChat", childRoomId: child.id, childRoomName: child.name, text: "", senderId: CURRENT_USER_ID, senderName: state.profile.name, isMe: true, createdAt: formatNowTime(), createdAtMs: Date.now(), likes: [], readBy: [] };
-      state.messagesByRoom[parent.id] ||= []; state.messagesByRoom[parent.id].push(card);
-      await BACKEND.saveMessage(parent.id, card);
-      if (!state.rooms.some((room) => room.id === child.id)) state.rooms.unshift(child);
-      state.messagesByRoom[child.id] ||= [];
-      expandedParentRoomIds.add(parent.id);
-      renderChatPane();
-      state.selectedRoomId = child.id; state.isMobileChatOpen = true; saveState(); renderRoomList(); renderChatPane(); scrollChatToBottom();
-    } catch (error) { alert(`子チャットを作成できませんでした: ${error.message}`); }
+  function renderChildBgPresets() {
+    if (!childBgPresetGrid) return;
+    renderBgPresetsInto(childBgPresetGrid, draftChildBg, (val) => {
+      draftChildBg = val;
+      renderChildBgPresets();
+    });
+  }
+
+  function openChildChatDrawer(targetParentId = null) {
+    const candidate = state.rooms.find((r) => r.id === (targetParentId || state.selectedRoomId));
+    if (!candidate) {
+      alert("親ルームを開いてから作成してください。");
+      return;
+    }
+    const parent = candidate.isChildRoom && candidate.parentRoomId
+      ? state.rooms.find((r) => r.id === candidate.parentRoomId)
+      : candidate;
+    if (!parent) {
+      alert("親ルームが見つかりませんでした。");
+      return;
+    }
+
+    if (state.selectedRoomId !== parent.id || (isMobileLayoutActive() && !state.isMobileChatOpen)) {
+      selectRoom(parent.id);
+    }
+
+    draftChildParentId = parent.id;
+    draftChildBg = parent.bgImage || BG_PRESETS[0].value;
+    if (childChatParentLabel) childChatParentLabel.textContent = `親: ${parent.name}`;
+    if (childChatNameInput) childChatNameInput.value = "";
+    if (childChatFormError) childChatFormError.hidden = true;
+    renderChildBgPresets();
+
+    activeComposerDrawer = null;
+    setComposerDrawer("childChat");
   }
 
   async function sendMessage({ text = "", image = "", images = [] }) {
@@ -3376,7 +3339,6 @@
     });
   }
 
-  // 画像拡大ビューア（写真プレビュー用のみオーバーレイ・複数枚切り替え対応）
   function renderImageViewer() {
     const { images, index } = imageViewerState;
     if (!images.length) return;
@@ -3433,7 +3395,6 @@
     if (e.target === imageViewerModal) imageViewerModal.hidden = true;
   });
 
-  // チャットヘッダー内シームレスドロワー（招待 / ルーム設定）
   function setChatDrawer(mode) {
     activeChatDrawer = activeChatDrawer === mode ? null : mode;
     if (!activeChatDrawer) {
@@ -3457,6 +3418,7 @@
       if (!room) return;
       inlineRoomNameInput.value = room.name;
       draftInlineRoomBg = room.bgImage;
+      updateHeaderRoomActionButtons(room);
       renderInlineRoomBgPresets();
       inlineRoomEditPanel.hidden = false;
       inviteDrawerPanel.hidden = true;
@@ -3495,7 +3457,7 @@
       renderAvatarElement(av, {
         name: m.id === CURRENT_USER_ID ? state.profile.name : m.name,
         color: m.id === CURRENT_USER_ID ? state.profile.avatarColor : m.color,
-        image: m.id === CURRENT_USER_ID ? state.profile.avatarImage : ""
+        image: m.id === CURRENT_USER_ID ? state.profile.avatarImage : (m.image || "")
       });
 
       const nameEl = document.createElement("span");
@@ -3577,7 +3539,6 @@
     }
   });
 
-  // プロフィール設定
   function renderProfilePreview() {
     renderAvatarElement(profilePreviewAvatar, {
       name: profileNameInput.value || state.profile.name,
@@ -3641,7 +3602,6 @@
     }
   });
 
-  // サイドバー：+を押した場所でアニメ付き選択UI、パネル自体はアニメなし＆下側チラ見せ
   function setAddRoomChooser(open) {
     isAddRoomChooserOpen = Boolean(open);
     addRoomChooser.classList.toggle("is-open", isAddRoomChooserOpen);
@@ -3734,7 +3694,6 @@
     roomOptionsStep.hidden = !showOptions;
     if (showOptions) {
       roomStepNameLabel.textContent = roomNameInput.value.trim() || "新しいルーム";
-      // 2段階目では背景色・画像の選択肢を最初から開いておく。
       if (roomBgDetails) roomBgDetails.open = true;
       if (roomBgSummary) roomBgSummary.textContent = "背景色・画像を選ぶ";
       requestAnimationFrame(() => sidebarRoomPanel.scrollTo({ top: 0, behavior: "smooth" }));
@@ -3756,7 +3715,6 @@
     roomNameNextBtn.disabled = !name;
   }
 
-  // mode: "create" | "join" | "edit"
   function openSidebarRoomPanel(mode, roomId = null) {
     setAddRoomChooser(false);
     joinRoomError.hidden = true;
@@ -3899,6 +3857,7 @@
         const created = await BACKEND.createRoom({ talkId: draftTalkId, name, bgImage: draftRoomBg });
         state.rooms.unshift(created);
         state.messagesByRoom[created.id] = [];
+        state.schedulesByRoom[created.id] = [];
         state.selectedRoomId = created.id;
         state.isMobileChatOpen = true;
       }
@@ -3927,6 +3886,7 @@
         state.rooms.unshift({
           id: joinedRoom.id,
           talkId: joinedRoom.talkId,
+          createdBy: joinedRoom.createdBy || "",
           name: joinedRoom.name,
           bgImage: joinedRoom.bgImage || "",
           memberCount: joinedRoom.memberCount || 1,
@@ -3950,7 +3910,7 @@
     }
   });
 
-  // インラインコンポーザー上ドロワー（投票 / ルーレット）
+  // 投票 / ルーレット / 子チャット / 予約コメント インラインドロワー
   let draftPollOptions = ["", ""];
 
   function renderPollOptionsEditor() {
@@ -3988,16 +3948,151 @@
     addPollOptionBtn.hidden = draftPollOptions.length >= 6;
   }
 
+  function formatLocalDatetimeInput(ms) {
+    const d = new Date(ms);
+    const pad = (n) => String(n).padStart(2, "0");
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  }
+
+  function setScheduleTriggerTab(mode) {
+    scheduleTriggerMode = mode;
+    if (scheduleTriggerTabs) {
+      scheduleTriggerTabs.querySelectorAll(".schedule-tab-btn").forEach((btn) => {
+        const active = btn.dataset.trigger === mode;
+        btn.classList.toggle("is-active", active);
+        btn.setAttribute("aria-selected", String(active));
+      });
+    }
+    if (scheduleDailyPanel) scheduleDailyPanel.hidden = mode !== "daily";
+    if (scheduleIntervalPanel) scheduleIntervalPanel.hidden = mode !== "interval";
+    if (scheduleOncePanel) scheduleOncePanel.hidden = mode !== "once";
+  }
+
+  function syncSchedulePresetActive(kind, value) {
+    const group = scheduleForm?.querySelector(`.schedule-presets[data-preset-kind="${kind}"]`);
+    if (!group) return;
+    group.querySelectorAll(".schedule-preset-btn").forEach((btn) => {
+      btn.classList.toggle("is-active", btn.dataset.value === String(value));
+    });
+  }
+
+  function describeScheduleTrigger(item) {
+    if (item.triggerType === "daily") return `毎日 ${item.dailyTime || "03:00"}`;
+    if (item.triggerType === "interval") return `${item.intervalHours || 1}時間ごと`;
+    if (item.onceAtMs) {
+      const d = new Date(item.onceAtMs);
+      return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")} (1回)`;
+    }
+    return "日時指定";
+  }
+
+  function renderScheduleList() {
+    if (!scheduleListEl || !toggleScheduleListBtn || !scheduleListWrap) return;
+    const roomId = state.selectedRoomId;
+    const list = state.schedulesByRoom[roomId] || [];
+    toggleScheduleListBtn.textContent = `設定中の予約 (${list.length}件) ${isScheduleListOpen ? "▴" : "▾"}`;
+    toggleScheduleListBtn.setAttribute("aria-expanded", String(isScheduleListOpen));
+    scheduleListWrap.hidden = !isScheduleListOpen;
+    scheduleListEl.innerHTML = "";
+
+    if (!isScheduleListOpen) return;
+    if (list.length === 0) {
+      const empty = document.createElement("p");
+      empty.className = "field-hint";
+      empty.textContent = "このルームにはまだ予約コメントがありません。";
+      scheduleListEl.appendChild(empty);
+      return;
+    }
+
+    const room = state.rooms.find((r) => r.id === roomId);
+    const isOwner = isRoomOwnerUser(room);
+
+    list.forEach((item) => {
+      const row = document.createElement("div");
+      row.className = "schedule-list-item" + (item.enabled ? "" : " is-disabled");
+
+      const body = document.createElement("div");
+      body.className = "schedule-list-body";
+
+      const meta = document.createElement("div");
+      meta.className = "schedule-list-meta";
+      const nextStr = item.enabled && item.nextRunAtMs
+        ? ` · 次回 ${new Date(item.nextRunAtMs).toLocaleString("ja-JP", { month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit" })}`
+        : (item.enabled ? "" : " · 停止中");
+      meta.textContent = `${describeScheduleTrigger(item)}${nextStr}`;
+
+      const textEl = document.createElement("div");
+      textEl.className = "schedule-list-text";
+      textEl.textContent = item.text || "";
+
+      body.append(meta, textEl);
+      row.appendChild(body);
+
+      const canManage = isOwner || item.creatorUid === window.SoundwichAuth.uid;
+      if (canManage) {
+        const actions = document.createElement("div");
+        actions.className = "schedule-list-actions";
+
+        if (item.triggerType !== "once" || item.enabled) {
+          const toggleBtn = document.createElement("button");
+          toggleBtn.type = "button";
+          toggleBtn.className = "btn btn-secondary btn-sm";
+          toggleBtn.textContent = item.enabled ? "停止" : "再開";
+          toggleBtn.addEventListener("click", async () => {
+            try {
+              await BACKEND.toggleScheduledComment(item.id, !item.enabled, item);
+            } catch (error) {
+              alert(`予約状態を変更できませんでした: ${error.message}`);
+            }
+          });
+          actions.appendChild(toggleBtn);
+        }
+
+        const delBtn = document.createElement("button");
+        delBtn.type = "button";
+        delBtn.className = "alarm-delete-btn";
+        delBtn.textContent = "削除";
+        delBtn.addEventListener("click", async () => {
+          try {
+            await BACKEND.deleteScheduledComment(item.id);
+          } catch (error) {
+            alert(`予約を削除できませんでした: ${error.message}`);
+          }
+        });
+        actions.appendChild(delBtn);
+
+        row.appendChild(actions);
+      }
+
+      scheduleListEl.appendChild(row);
+    });
+  }
+
   function setComposerDrawer(mode) {
     activeComposerDrawer = activeComposerDrawer === mode ? null : mode;
     const isPoll = activeComposerDrawer === "poll";
     const isRoulette = activeComposerDrawer === "roulette";
+    const isChildChat = activeComposerDrawer === "childChat";
+    const isSchedule = activeComposerDrawer === "schedule";
+
     pollDrawerWrap.classList.toggle("is-open", isPoll);
     pollDrawerWrap.setAttribute("aria-hidden", String(!isPoll));
     rouletteDrawerWrap.classList.toggle("is-open", isRoulette);
     rouletteDrawerWrap.setAttribute("aria-hidden", String(!isRoulette));
+    if (childChatDrawerWrap) {
+      childChatDrawerWrap.classList.toggle("is-open", isChildChat);
+      childChatDrawerWrap.setAttribute("aria-hidden", String(!isChildChat));
+    }
+    if (scheduleDrawerWrap) {
+      scheduleDrawerWrap.classList.toggle("is-open", isSchedule);
+      scheduleDrawerWrap.setAttribute("aria-hidden", String(!isSchedule));
+    }
+
     openPollModalBtn.classList.toggle("is-active", isPoll);
     openRouletteDrawerBtn.classList.toggle("is-active", isRoulette);
+    if (openScheduleDrawerBtn) openScheduleDrawerBtn.classList.toggle("is-active", isSchedule);
+    if (openChildChatBtn) openChildChatBtn.classList.toggle("is-active", isChildChat);
+
     if (isPoll) {
       pollQuestionInput.value = ""; draftPollOptions = ["", ""];
       pollAllowMultipleInput.checked = false; pollFormError.hidden = true; renderPollOptionsEditor();
@@ -4007,6 +4102,17 @@
       rouletteTitleInput.value = ""; draftRouletteOptions = ["", "", ""];
       rouletteFormError.hidden = true; renderRouletteOptionsEditor();
       setTimeout(() => rouletteTitleInput.focus(), 100);
+    }
+    if (isChildChat && childChatNameInput) {
+      setTimeout(() => childChatNameInput.focus(), 100);
+    }
+    if (isSchedule) {
+      if (scheduleFormError) scheduleFormError.hidden = true;
+      if (scheduleOnceDatetimeInput && !scheduleOnceDatetimeInput.value) {
+        scheduleOnceDatetimeInput.value = formatLocalDatetimeInput(Date.now() + 3_600_000);
+      }
+      renderScheduleList();
+      setTimeout(() => scheduleTextInput?.focus(), 100);
     }
   }
 
@@ -4054,7 +4160,8 @@
     });
     addRouletteOptionBtn.hidden = draftRouletteOptions.length >= 8;
   }
-  openRouletteDrawerBtn.addEventListener("click", () => { composerPlusMenu.classList.remove("is-open"); composerPlusMenu.setAttribute("aria-hidden", "true"); openComposerPlusBtn.setAttribute("aria-expanded", "false"); setComposerDrawer("roulette"); });
+
+  openRouletteDrawerBtn.addEventListener("click", () => { closeComposerPlusMenu(); setComposerDrawer("roulette"); });
   closeRouletteDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
   addRouletteOptionBtn.addEventListener("click", () => { if (draftRouletteOptions.length >= 8) return; draftRouletteOptions.push(""); renderRouletteOptionsEditor(); });
   rouletteForm.addEventListener("submit", async (event) => {
@@ -4065,21 +4172,202 @@
     setComposerDrawer(null);
   });
 
-  // ＋メニューは画像・投票・ルーレット・子チャットの4項目。
-  function closeComposerPlusMenu() { composerPlusMenu.classList.remove("is-open"); composerPlusMenu.setAttribute("aria-hidden", "true"); openComposerPlusBtn.setAttribute("aria-expanded", "false"); }
+  if (closeChildChatDrawerBtn) {
+    closeChildChatDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
+  }
+  if (childChatForm) {
+    childChatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (childChatFormError) childChatFormError.hidden = true;
+      const cleanName = (childChatNameInput?.value || "").trim().slice(0, 40);
+      if (!cleanName) {
+        if (childChatFormError) {
+          childChatFormError.textContent = "子チャットの名前を入力してください。";
+          childChatFormError.hidden = false;
+        }
+        return;
+      }
+      const parent = state.rooms.find((r) => r.id === (draftChildParentId || state.selectedRoomId));
+      if (!parent) return;
+
+      if (childChatSubmitBtn) {
+        childChatSubmitBtn.disabled = true;
+        childChatSubmitBtn.textContent = "作成中…";
+      }
+      try {
+        const child = await BACKEND.createChildRoom(parent.id, cleanName, draftChildBg);
+        const card = {
+          id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
+          roomId: parent.id,
+          type: "childChat",
+          childRoomId: child.id,
+          childRoomName: child.name,
+          text: "",
+          senderId: CURRENT_USER_ID,
+          senderName: state.profile.name,
+          isMe: true,
+          createdAt: formatNowTime(),
+          createdAtMs: Date.now(),
+          likes: [],
+          readBy: []
+        };
+        state.messagesByRoom[parent.id] ||= [];
+        state.messagesByRoom[parent.id].push(card);
+        await BACKEND.saveMessage(parent.id, card);
+        if (!state.rooms.some((room) => room.id === child.id)) state.rooms.unshift(child);
+        state.messagesByRoom[child.id] ||= [];
+        state.schedulesByRoom[child.id] ||= [];
+        expandedParentRoomIds.add(parent.id);
+        setComposerDrawer(null);
+        state.selectedRoomId = child.id;
+        state.isMobileChatOpen = true;
+        saveState();
+        renderRoomList();
+        renderChatPane();
+        scrollChatToBottom();
+      } catch (error) {
+        if (childChatFormError) {
+          childChatFormError.textContent = `子チャットを作成できませんでした: ${error.message}`;
+          childChatFormError.hidden = false;
+        }
+      } finally {
+        if (childChatSubmitBtn) {
+          childChatSubmitBtn.disabled = false;
+          childChatSubmitBtn.textContent = "作成して開く";
+        }
+      }
+    });
+  }
+
+  if (closeScheduleDrawerBtn) {
+    closeScheduleDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
+  }
+  if (scheduleTriggerTabs) {
+    scheduleTriggerTabs.addEventListener("click", (e) => {
+      const btn = e.target.closest(".schedule-tab-btn");
+      if (!btn || !btn.dataset.trigger) return;
+      setScheduleTriggerTab(btn.dataset.trigger);
+    });
+  }
+  if (scheduleForm) {
+    scheduleForm.addEventListener("click", (e) => {
+      const presetBtn = e.target.closest(".schedule-preset-btn");
+      if (!presetBtn) return;
+      const group = presetBtn.closest(".schedule-presets");
+      const kind = group?.dataset.presetKind;
+      const val = presetBtn.dataset.value;
+      if (kind === "daily" && scheduleDailyTimeInput) {
+        scheduleDailyTimeInput.value = val;
+        syncSchedulePresetActive("daily", val);
+      } else if (kind === "interval" && scheduleIntervalHoursInput) {
+        scheduleIntervalHoursInput.value = val;
+        syncSchedulePresetActive("interval", val);
+      }
+    });
+  }
+  if (scheduleDailyTimeInput) {
+    scheduleDailyTimeInput.addEventListener("input", () => {
+      syncSchedulePresetActive("daily", scheduleDailyTimeInput.value);
+    });
+  }
+  if (scheduleIntervalHoursInput) {
+    scheduleIntervalHoursInput.addEventListener("input", () => {
+      syncSchedulePresetActive("interval", scheduleIntervalHoursInput.value);
+    });
+  }
+  if (toggleScheduleListBtn) {
+    toggleScheduleListBtn.addEventListener("click", () => {
+      isScheduleListOpen = !isScheduleListOpen;
+      renderScheduleList();
+    });
+  }
+  if (scheduleForm) {
+    scheduleForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (scheduleFormError) scheduleFormError.hidden = true;
+      const roomId = state.selectedRoomId;
+      if (!roomId) {
+        if (scheduleFormError) {
+          scheduleFormError.textContent = "先にトークルームを開いてください。";
+          scheduleFormError.hidden = false;
+        }
+        return;
+      }
+      const text = (scheduleTextInput?.value || "").trim();
+      if (!text) {
+        if (scheduleFormError) {
+          scheduleFormError.textContent = "自動送信するコメントを入力してください。";
+          scheduleFormError.hidden = false;
+        }
+        return;
+      }
+
+      const payload = {
+        text,
+        triggerType: scheduleTriggerMode,
+        dailyTime: scheduleDailyTimeInput?.value || "03:00",
+        intervalHours: Number(scheduleIntervalHoursInput?.value || 1),
+        onceAtMs: scheduleOnceDatetimeInput?.value ? Date.parse(scheduleOnceDatetimeInput.value) : NaN
+      };
+
+      if (scheduleSubmitBtn) {
+        scheduleSubmitBtn.disabled = true;
+        scheduleSubmitBtn.textContent = "保存中…";
+      }
+      try {
+        await BACKEND.createScheduledComment(roomId, payload);
+        if (scheduleTextInput) scheduleTextInput.value = "";
+        isScheduleListOpen = true;
+        renderScheduleList();
+      } catch (error) {
+        if (scheduleFormError) {
+          scheduleFormError.textContent = error.message || "予約を設定できませんでした。";
+          scheduleFormError.hidden = false;
+        }
+      } finally {
+        if (scheduleSubmitBtn) {
+          scheduleSubmitBtn.disabled = false;
+          scheduleSubmitBtn.textContent = "予約を設定";
+        }
+      }
+    });
+  }
+
+  // ＋メニュー（画像・投票・ルーレット・予約コメント・子チャット）
+  function closeComposerPlusMenu() {
+    composerPlusMenu.classList.remove("is-open");
+    composerPlusMenu.setAttribute("aria-hidden", "true");
+    openComposerPlusBtn.setAttribute("aria-expanded", "false");
+  }
   openComposerPlusBtn.addEventListener("click", () => {
     const opening = !composerPlusMenu.classList.contains("is-open");
-    composerPlusMenu.classList.toggle("is-open", opening); composerPlusMenu.setAttribute("aria-hidden", String(!opening)); openComposerPlusBtn.setAttribute("aria-expanded", String(opening));
+    composerPlusMenu.classList.toggle("is-open", opening);
+    composerPlusMenu.setAttribute("aria-hidden", String(!opening));
+    openComposerPlusBtn.setAttribute("aria-expanded", String(opening));
   });
   menuImageBtn.addEventListener("click", () => { closeComposerPlusMenu(); chatImageInput.click(); });
   openPollModalBtn.addEventListener("click", () => { closeComposerPlusMenu(); setComposerDrawer("poll"); });
-  openChildChatBtn.addEventListener("click", () => { closeComposerPlusMenu(); createChildChat(); });
-  document.addEventListener("click", (event) => { if (!composerPlusMenu.contains(event.target) && !openComposerPlusBtn.contains(event.target)) closeComposerPlusMenu(); });
+  if (openScheduleDrawerBtn) {
+    openScheduleDrawerBtn.addEventListener("click", () => { closeComposerPlusMenu(); setComposerDrawer("schedule"); });
+  }
+  openChildChatBtn.addEventListener("click", () => { closeComposerPlusMenu(); openChildChatDrawer(); });
+  document.addEventListener("click", (event) => {
+    if (!composerPlusMenu.contains(event.target) && !openComposerPlusBtn.contains(event.target)) closeComposerPlusMenu();
+  });
 
-  // Enterで送信、Shift+Enterで改行。入力欄は最大5行まで自動拡張。
-  function resizeChatInput() { chatInput.style.height = "auto"; const line = parseFloat(getComputedStyle(chatInput).lineHeight) || 22; chatInput.style.height = `${Math.min(chatInput.scrollHeight, line * 5 + 20)}px`; chatInput.style.overflowY = chatInput.scrollHeight > line * 5 + 20 ? "auto" : "hidden"; }
+  function resizeChatInput() {
+    chatInput.style.height = "auto";
+    const line = parseFloat(getComputedStyle(chatInput).lineHeight) || 22;
+    chatInput.style.height = `${Math.min(chatInput.scrollHeight, line * 5 + 20)}px`;
+    chatInput.style.overflowY = chatInput.scrollHeight > line * 5 + 20 ? "auto" : "hidden";
+  }
   chatInput.addEventListener("input", resizeChatInput);
-  chatInput.addEventListener("keydown", (event) => { if (!isMobileLayoutActive() && event.key === "Enter" && !event.shiftKey && !event.isComposing) { event.preventDefault(); chatForm.requestSubmit(); } });
+  chatInput.addEventListener("keydown", (event) => {
+    if (!isMobileLayoutActive() && event.key === "Enter" && !event.shiftKey && !event.isComposing) {
+      event.preventDefault();
+      chatForm.requestSubmit();
+    }
+  });
 
   if (clearRoomDataBtn) clearRoomDataBtn.addEventListener("click", async () => {
     const room = state.rooms.find((item) => item.id === state.selectedRoomId);
@@ -4089,7 +4377,6 @@
     catch (error) { alert(`削除できませんでした: ${error.message}`); }
   });
 
-  // チャット内の相手アイコンから公開プロフィールを表示
   chatMessagesEl.addEventListener("click", (event) => {
     const avatar = event.target.closest(".message-sender-avatar.is-profile-trigger");
     if (!avatar) return;
@@ -4102,7 +4389,6 @@
     openUserProfileDialog(message.senderId || avatar.dataset.publicUserId, fallback);
   });
 
-  // 既読アイコンから公開プロフィールを表示（退出したメンバーも、公開IDがあれば表示できる）
   chatMessagesEl.addEventListener("click", (event) => {
     const dot = event.target.closest(".read-avatar.is-profile-trigger");
     if (!dot) return;
@@ -4135,7 +4421,6 @@
     }
   });
 
-  // イベント登録
   openSettingsBtn.addEventListener("click", () => {
     settingsTapCount += 1;
     setTopDrawer("settings");
@@ -4166,7 +4451,6 @@
   cancelRoomFormBtn.addEventListener("click", closeSidebarRoomPanel);
   cancelJoinFormBtn.addEventListener("click", closeSidebarRoomPanel);
 
-  // PC/スマホ共通：ヘッダー非表示＆⋯ボタンで再表示
   mobileFloatBackBtn.addEventListener("click", returnToRoomList);
   mobileHeaderBackBtn.addEventListener("click", returnToRoomList);
 
@@ -4200,16 +4484,14 @@
     if (!openSettingsBtn.contains(event.target) && !mobileOpenSettingsBtn.contains(event.target)) settingsTapCount = 0;
   });
 
-  // ×印以外でも、違う場所がクリックされたら開いているUIを最小化
   document.addEventListener("pointerdown", (e) => {
     const target = e.target;
 
     if (
-      openReactionPickerMsgId &&
-      !target.closest(".reaction-picker") &&
-      !target.closest(".reaction-add-btn")
+      (openReactionPickerMsgId || openReactionDetailMsgId) &&
+      !target.closest(".reaction-picker, .reaction-add-btn, .reaction-detail-popover, .reaction-stack-btn")
     ) {
-      closeAllReactionPickers();
+      closeAllReactionPopups();
     }
 
     if (
@@ -4262,8 +4544,13 @@
       activeComposerDrawer &&
       !pollDrawerWrap.contains(target) &&
       !rouletteDrawerWrap.contains(target) &&
+      !(childChatDrawerWrap && childChatDrawerWrap.contains(target)) &&
+      !(scheduleDrawerWrap && scheduleDrawerWrap.contains(target)) &&
       !openPollModalBtn.contains(target) &&
-      !openRouletteDrawerBtn.contains(target)
+      !openRouletteDrawerBtn.contains(target) &&
+      !(openScheduleDrawerBtn && openScheduleDrawerBtn.contains(target)) &&
+      !openChildChatBtn.contains(target) &&
+      !target.closest(".room-card-add-child")
     ) {
       setComposerDrawer(null);
     }
@@ -4317,7 +4604,7 @@
   chatMessagesEl.addEventListener("scroll", closeMobileActionMenu, { passive: true });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
-      closeAllReactionPickers();
+      closeAllReactionPopups();
       closeMobileActionMenu();
       if (userProfileModal && !userProfileModal.hidden) {
         closeUserProfileDialog();
@@ -4340,7 +4627,6 @@
     }
   });
 
-  // スマホ：右スワイプで一覧へ戻る
   let touchStartX = 0;
   chatPane.addEventListener(
     "touchstart",
@@ -4379,8 +4665,12 @@
 
   openInviteBtn.addEventListener("click", () => setChatDrawer("invite"));
   editCurrentRoomBtn.addEventListener("click", () => setChatDrawer("room-edit"));
-  const leaveRoomBtn = document.getElementById("leaveRoomBtn");
-  if (leaveRoomBtn) leaveRoomBtn.addEventListener("click", leaveCurrentRoom);
+  if (headerRoomActionBtn) {
+    headerRoomActionBtn.addEventListener("click", () => handleRoomDeleteOrLeave(state.selectedRoomId));
+  }
+  if (leaveRoomBtn) {
+    leaveRoomBtn.addEventListener("click", () => handleRoomDeleteOrLeave(state.selectedRoomId));
+  }
   closeChatDrawerBtn1.addEventListener("click", () => setChatDrawer(null));
   closeChatDrawerBtn2.addEventListener("click", () => setChatDrawer(null));
 
@@ -4483,17 +4773,18 @@
   syncMobileViewportForKeyboard();
   scrollChatToBottom();
 
-  // Firestoreのリアルタイム購読。ログインユーザーが参加中のルームだけを同期する。
-  BACKEND.startSync(({ rooms, messagesByRoom, ready }) => {
+  BACKEND.startSync(({ rooms, messagesByRoom, schedulesByRoom, ready }) => {
     const previousRoomId = state.selectedRoomId;
     state.rooms = rooms;
     state.messagesByRoom = messagesByRoom;
+    state.schedulesByRoom = schedulesByRoom || {};
     if (!state.rooms.some((room) => room.id === previousRoomId)) {
       state.selectedRoomId = state.rooms[0]?.id || "";
       if (!state.selectedRoomId) state.isMobileChatOpen = false;
     }
     renderRoomList();
     renderChatPane();
+    if (activeComposerDrawer === "schedule") renderScheduleList();
     if (!didInitialAutoScroll && ready) {
       didInitialAutoScroll = true;
       requestAnimationFrame(scrollChatToBottom);
