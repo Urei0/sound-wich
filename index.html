@@ -350,6 +350,7 @@
                       <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
                     </svg>
                   </button>
+                  <button type="button" class="icon-btn chat-header-danger-btn" id="headerRoomActionBtn" title="ルームから退出 / 削除" aria-label="ルームから退出または削除"></button>
                   <button type="button" class="icon-btn mobile-only-icon" id="mobileOpenSettingsBtn" title="テーマ・ID設定" aria-label="設定">
                     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="12" cy="12" r="3"></circle>
@@ -508,6 +509,95 @@
             </div>
           </div>
 
+          <!-- インライン子チャット作成バー -->
+          <div class="accordion-wrap composer-drawer-wrap" id="childChatDrawerWrap" aria-hidden="true">
+            <div class="accordion-inner">
+              <form class="child-chat-inline-drawer" id="childChatForm">
+                <div class="inline-drawer-head">
+                  <div class="inline-head-left">
+                    <span class="inline-drawer-title">子チャットを作成</span>
+                    <span class="child-parent-badge" id="childChatParentLabel"></span>
+                  </div>
+                  <button type="button" class="text-close-btn" id="closeChildChatDrawerBtn" aria-label="閉じる">✕</button>
+                </div>
+                <input type="text" id="childChatNameInput" class="field-input" maxlength="40" placeholder="子チャットの名前（例: 今日の連絡、雑談）" autocomplete="off" required>
+                <div class="child-bg-row">
+                  <span class="field-label">カラー・背景</span>
+                  <div class="bg-preset-grid bg-preset-grid-compact" id="childBgPresetGrid"></div>
+                </div>
+                <div class="poll-inline-controls">
+                  <span class="field-hint">親ルームのメンバーが自動で参加します</span>
+                  <button type="submit" class="btn btn-primary btn-sm" id="childChatSubmitBtn">作成して開く</button>
+                </div>
+                <p class="field-error" id="childChatFormError" hidden></p>
+              </form>
+            </div>
+          </div>
+
+          <!-- インライン予約コメント設定バー -->
+          <div class="accordion-wrap composer-drawer-wrap" id="scheduleDrawerWrap" aria-hidden="true">
+            <div class="accordion-inner">
+              <form class="schedule-inline-drawer" id="scheduleForm">
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title">予約コメントを設定</span>
+                  <button type="button" class="text-close-btn" id="closeScheduleDrawerBtn" aria-label="閉じる">✕</button>
+                </div>
+
+                <textarea id="scheduleTextInput" class="field-input schedule-textarea" rows="2" maxlength="1000" placeholder="自動送信するコメント（例: 今日の進捗を共有しましょう！）" required></textarea>
+
+                <div class="schedule-trigger-block">
+                  <span class="field-label">送信トリガー</span>
+                  <div class="schedule-trigger-tabs" id="scheduleTriggerTabs" role="tablist" aria-label="送信トリガー">
+                    <button type="button" class="schedule-tab-btn is-active" data-trigger="daily" role="tab" aria-selected="true">毎日指定時刻</button>
+                    <button type="button" class="schedule-tab-btn" data-trigger="interval" role="tab" aria-selected="false">1時間〜ごと</button>
+                    <button type="button" class="schedule-tab-btn" data-trigger="once" role="tab" aria-selected="false">日時指定 (1回)</button>
+                  </div>
+                </div>
+
+                <div class="schedule-trigger-detail" id="scheduleDailyPanel">
+                  <span class="schedule-detail-label">毎日</span>
+                  <input type="time" id="scheduleDailyTimeInput" class="field-input schedule-time-input" value="03:00">
+                  <span class="schedule-detail-label">に送信</span>
+                  <div class="schedule-presets" data-preset-kind="daily">
+                    <button type="button" class="schedule-preset-btn is-active" data-value="03:00">03:00</button>
+                    <button type="button" class="schedule-preset-btn" data-value="09:00">09:00</button>
+                    <button type="button" class="schedule-preset-btn" data-value="12:00">12:00</button>
+                    <button type="button" class="schedule-preset-btn" data-value="21:00">21:00</button>
+                  </div>
+                </div>
+
+                <div class="schedule-trigger-detail" id="scheduleIntervalPanel" hidden>
+                  <span class="schedule-detail-label">毎</span>
+                  <input type="number" id="scheduleIntervalHoursInput" class="field-input schedule-hours-input" min="1" max="24" value="1">
+                  <span class="schedule-detail-label">時間ごとに送信</span>
+                  <div class="schedule-presets" data-preset-kind="interval">
+                    <button type="button" class="schedule-preset-btn is-active" data-value="1">1時間</button>
+                    <button type="button" class="schedule-preset-btn" data-value="3">3時間</button>
+                    <button type="button" class="schedule-preset-btn" data-value="6">6時間</button>
+                    <button type="button" class="schedule-preset-btn" data-value="12">12時間</button>
+                    <button type="button" class="schedule-preset-btn" data-value="24">24時間</button>
+                  </div>
+                </div>
+
+                <div class="schedule-trigger-detail" id="scheduleOncePanel" hidden>
+                  <input type="datetime-local" id="scheduleOnceDatetimeInput" class="field-input schedule-datetime-input">
+                  <span class="schedule-detail-label">に1回だけ送信</span>
+                </div>
+
+                <div class="poll-inline-controls">
+                  <button type="button" class="upload-link poll-add-option-link" id="toggleScheduleListBtn" aria-expanded="false">設定中の予約 (0件) ▾</button>
+                  <button type="submit" class="btn btn-primary btn-sm" id="scheduleSubmitBtn">予約を設定</button>
+                </div>
+
+                <p class="field-error" id="scheduleFormError" hidden></p>
+
+                <div class="schedule-list-wrap" id="scheduleListWrap" hidden>
+                  <div class="schedule-list" id="scheduleList"></div>
+                </div>
+              </form>
+            </div>
+          </div>
+
           <div class="reply-bar" id="replyBar" hidden>
             <div class="reply-bar-body">
               <span class="reply-bar-label" id="replyBarSender"></span>
@@ -521,7 +611,7 @@
             <span class="image-draft-count" id="imageDraftCount"></span>
           </div>
 
-          <!-- 入力欄：＋ボタン（4機能メニュー） → 複数行対応メッセージ入力 → 送信 -->
+          <!-- 入力欄：＋ボタン（5機能メニュー） → 複数行対応メッセージ入力 → 送信 -->
           <form class="chat-composer" id="chatForm">
             <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
 
@@ -560,6 +650,15 @@
                 </span>
                 <span>ルーレット</span>
               </button>
+              <button type="button" class="composer-menu-item" id="openScheduleDrawerBtn" role="menuitem">
+                <span class="composer-menu-icon is-schedule" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <circle cx="12" cy="12" r="9"></circle>
+                    <polyline points="12 7 12 12 15.5 14"></polyline>
+                  </svg>
+                </span>
+                <span>予約コメント</span>
+              </button>
               <button type="button" class="composer-menu-item" id="openChildChatBtn" role="menuitem">
                 <span class="composer-menu-icon is-child-chat" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -578,7 +677,7 @@
               </svg>
             </button>
 
-            <textarea class="chat-input" id="chatInput" rows="1" placeholder="メッセージを入力" autocomplete="off"></textarea>
+            <textarea class="chat-input" id="chatInput" rows="1" placeholder="メッセージを入力（@gemeni でAIに質問）" autocomplete="off"></textarea>
 
             <button type="submit" class="send-btn" aria-label="送信" title="送信">
               <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" stroke-linecap="round">
