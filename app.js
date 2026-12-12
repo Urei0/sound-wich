@@ -1,3 +1,10 @@
+
+**2つ目：`app.js` の完全版**です。
+元の `app.js` の中身をすべて消して、以下をそのままコピー＆貼り付けしてください。
+
+### `app.js`（完全版）
+
+```javascript
 (function () {
   "use strict";
 
@@ -197,7 +204,6 @@
     kobayashi: { name: "小林", initial: "小", color: "#16a34a" },
     yoshida: { name: "吉田", initial: "吉", color: "#dc2626" }
   };
-
 
   function createDefaultState() {
     return {
@@ -425,7 +431,7 @@
       isMobileChatOpen: false,
       rooms: [],
       directoryRooms: [],
-      messagesByRoom: {},
+      messagesByRoom: {}
     };
   }
 
@@ -472,7 +478,23 @@
   let imageViewerState = { images: [], index: 0 };
   let mobileActionState = null;
   const geminiPendingRoomIds = new Set();
-  const rouletteAnimatedMsgIds = new Set();
+  const ROULETTE_COLORS = [
+    "#bfdbfe", "#bbf7d0", "#fed7aa", "#fbcfe8",
+    "#ddd6fe", "#fde68a", "#a5f3fc", "#e2e8f0"
+  ];
+  const ROULETTE_DURATION_MS = 3200;
+  const rouletteSpinStartTimes = new Map();
+  const rouletteRevealedMsgIds = new Set();
+  const expandedParentRoomIds = new Set();
+  let openReactionPickerMsgId = null;
+
+  function closeAllReactionPickers() {
+    openReactionPickerMsgId = null;
+    document.querySelectorAll(".reaction-picker").forEach((picker) => {
+      picker.hidden = true;
+      picker.classList.remove("is-below");
+    });
+  }
   let didInitialAutoScroll = false;
   let activeMentionMatch = null;
   let suppressNextBubbleClickUntil = 0;
@@ -632,7 +654,6 @@
   const addPollOptionBtn = document.getElementById("addPollOptionBtn");
   const pollAllowMultipleInput = document.getElementById("pollAllowMultipleInput");
   const pollFormError = document.getElementById("pollFormError");
-
 
   // 画像ビューア
   const imageViewerModal = document.getElementById("imageViewerModal");
@@ -937,10 +958,15 @@
     closeMobileActionMenu();
 
     const copyText = getCopyableMessageText(msg);
+    const firstReaction = (window.SOUNDWICH_REACTIONS || [])[0];
+    const hasMyFirstReaction =
+      firstReaction &&
+      Array.isArray(msg.reactions?.[firstReaction.id]) &&
+      msg.reactions[firstReaction.id].includes(CURRENT_USER_ID);
     mobileActionState = { roomId, msg, row };
     row.classList.add("is-longpress-target");
-    mobileActionLikeBtn.classList.remove("is-liked");
-    mobileActionLikeLabel.textContent = "ハートのリアクション";
+    mobileActionLikeBtn.classList.toggle("is-liked", Boolean(hasMyFirstReaction));
+    mobileActionLikeLabel.textContent = hasMyFirstReaction ? "リアクション解除" : "ハートのリアクション";
     if (mobileActionCopyBtn) {
       mobileActionCopyBtn.hidden = !copyText;
     }
@@ -1490,7 +1516,6 @@
     mentionSuggestionsEl.hidden = false;
   }
 
-
   // コメントに付けたアナウンスを、チャット上部へ表示する。
   function getRoomAnnouncements(roomId) {
     return (state.messagesByRoom[roomId] || [])
@@ -1520,9 +1545,10 @@
 
     const latest = announcements[0];
     const activeRoom = state.rooms.find((room) => room.id === roomId);
-    chatAlarmTimeEl.textContent = `アナウンス · ${latest.senderName || "ユーザー"}`;
+    chatAlarmTimeEl.textContent = latest.senderName || "ユーザー";
     chatAlarmTitleEl.textContent = getAnnouncementPreview(latest);
     chatAlarmMoreEl.textContent = isAnnouncementExpanded ? "閉じる ▴" : (announcements.length > 1 ? `他 ${announcements.length - 1}件 ▾` : "表示中 ▾");
+    chatAlarmBar.setAttribute("aria-label", `アナウンス: ${latest.senderName || "ユーザー"} ${getAnnouncementPreview(latest)}`);
     chatAlarmBar.setAttribute("aria-expanded", String(isAnnouncementExpanded));
     chatAlarmSection.hidden = false;
 
@@ -1589,9 +1615,6 @@
     wrapper.className = `gemini-icon ${extraClass}`.trim();
     wrapper.setAttribute("role", "img");
     wrapper.setAttribute("aria-label", "Gemini");
-    // 提供されたGemini SVG(viewBox 24x24)のパスとグラデーションをそのまま使用。
-    // 白い円(32x32)の中央に円直径の58%で配置し、回転/拡大は内側の <g> にCSSで適用する。
-    // 外側の <g transform> は配置用、内側の .gemini-icon__star は CSS アニメーション用(属性transformと干渉しないよう分離)。
     wrapper.innerHTML =
       `<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
         `<circle cx="16" cy="16" r="16" fill="#ffffff"/>` +
@@ -1860,6 +1883,177 @@
     }
   }
 
+  function buildRoomHierarchy() {
+    const ordered = getOrderedRooms();
+    const roomById = new Map(ordered.map((r) => [r.id, r]));
+    const childrenByParent = new Map();
+    const topLevelRooms = [];
+
+    ordered.forEach((room) => {
+      if (room.isChildRoom && room.parentRoomId && roomById.has(room.parentRoomId)) {
+        if (!childrenByParent.has(room.parentRoomId)) {
+          childrenByParent.set(room.parentRoomId, []);
+        }
+        childrenByParent.get(room.parentRoomId).push(room);
+      } else {
+        topLevelRooms.push(room);
+      }
+    });
+
+    return { topLevelRooms, childrenByParent };
+  }
+
+  function ensureSelectedChildExpanded() {
+    const selected = state.rooms.find((r) => r.id === state.selectedRoomId);
+    if (selected && selected.isChildRoom && selected.parentRoomId) {
+      expandedParentRoomIds.add(selected.parentRoomId);
+    }
+  }
+
+  function toggleParentExpanded(parentId) {
+    if (expandedParentRoomIds.has(parentId)) {
+      expandedParentRoomIds.delete(parentId);
+    } else {
+      expandedParentRoomIds.add(parentId);
+    }
+    renderRoomList();
+  }
+
+  function createRoomCardElement(room, { children = [], isExpanded = false, isChild = false } = {}) {
+    const hasChildren = !isChild && children.length > 0;
+    const card = document.createElement("div");
+    card.className =
+      "room-card" +
+      (room.id === state.selectedRoomId ? " is-selected" : "") +
+      (room.pinned ? " is-pinned" : "") +
+      (hasChildren ? " has-children" : "") +
+      (isExpanded ? " is-expanded" : "") +
+      (isChild ? " is-child-card" : "");
+    applyRoomBackground(card, room.bgImage);
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+
+    const commentCount = getCommentCount(room);
+    const showMembers = Number(room.memberCount) > 0;
+
+    card.innerHTML = `
+      <div class="room-card-overlay"></div>
+      <div class="room-card-content">
+        <div class="room-card-top">
+          <div class="room-card-name"></div>
+          <div class="room-card-actions">
+            ${
+              isChild
+                ? ""
+                : `<button type="button" class="pin-btn ${room.pinned ? "is-pinned" : ""}" title="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-label="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-pressed="${Boolean(room.pinned)}">
+                    <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <path d="M12 17v5"></path>
+                      <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
+                    </svg>
+                  </button>`
+            }
+            <button type="button" class="room-card-edit" title="背景や名前を変更" aria-label="ルームを編集">
+              <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 20h9"></path>
+                <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
+              </svg>
+            </button>
+          </div>
+        </div>
+        <div class="room-card-stats">
+          <span class="stat-item" title="コメント数">
+            <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
+            </svg>
+            <span>${commentCount}</span>
+          </span>
+          ${
+            showMembers
+              ? `<span class="stat-item" title="入っている人数">
+                  <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
+                    <circle cx="12" cy="7" r="4"></circle>
+                  </svg>
+                  <span>${room.memberCount}</span>
+                </span>`
+              : ""
+          }
+          ${
+            hasChildren
+              ? `<button type="button" class="room-stack-badge" title="${isExpanded ? "子チャットをたたむ" : "子チャットを展開"}" aria-expanded="${isExpanded}">
+                  <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <rect x="3" y="4" width="14" height="11" rx="2"></rect>
+                    <path d="M7 19h11a2 2 0 0 0 2-2V8"></path>
+                  </svg>
+                  <span>子 ${children.length}</span>
+                  <svg class="room-stack-chevron" viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="6 9 12 15 18 9"></polyline>
+                  </svg>
+                </button>`
+              : ""
+          }
+        </div>
+      </div>
+    `;
+
+    card.querySelector(".room-card-name").textContent = isChild ? `↳ ${room.name}` : room.name;
+
+    const handleCardActivate = () => {
+      if (hasChildren) {
+        if (!isExpanded) {
+          expandedParentRoomIds.add(room.id);
+          if (isMobileLayoutActive()) {
+            renderRoomList();
+            return;
+          }
+          selectRoom(room.id);
+          return;
+        }
+        if (!isMobileLayoutActive() && state.selectedRoomId === room.id) {
+          expandedParentRoomIds.delete(room.id);
+          renderRoomList();
+          return;
+        }
+      }
+      selectRoom(room.id);
+    };
+
+    card.addEventListener("click", (e) => {
+      if (e.target.closest(".room-card-edit") || e.target.closest(".pin-btn") || e.target.closest(".room-stack-badge")) return;
+      handleCardActivate();
+    });
+
+    card.addEventListener("keydown", (e) => {
+      if (e.key === "Enter" || e.key === " ") {
+        e.preventDefault();
+        handleCardActivate();
+      }
+    });
+
+    const stackBadge = card.querySelector(".room-stack-badge");
+    if (stackBadge) {
+      stackBadge.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleParentExpanded(room.id);
+      });
+    }
+
+    const pinBtn = card.querySelector(".pin-btn");
+    if (pinBtn) {
+      pinBtn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        toggleRoomPin(room.id);
+      });
+    }
+
+    card.querySelector(".room-card-edit").addEventListener("click", (e) => {
+      e.stopPropagation();
+      openSidebarRoomPanel("edit", room.id);
+    });
+
+    return card;
+  }
+
   function renderRoomList() {
     roomListEl.innerHTML = "";
     if (state.rooms.length === 0) {
@@ -1869,86 +2063,63 @@
       roomListEl.appendChild(empty);
       return;
     }
-    getOrderedRooms().forEach((room) => {
-      const card = document.createElement("div");
-      card.className =
-        "room-card" +
-        (room.id === state.selectedRoomId ? " is-selected" : "") +
-        (room.pinned ? " is-pinned" : "");
-      applyRoomBackground(card, room.bgImage);
-      card.setAttribute("role", "button");
-      card.setAttribute("tabindex", "0");
 
-      const commentCount = getCommentCount(room);
-      const showMembers = Number(room.memberCount) > 0;
+    ensureSelectedChildExpanded();
+    const { topLevelRooms, childrenByParent } = buildRoomHierarchy();
 
-      card.innerHTML = `
-        <div class="room-card-overlay"></div>
-        <div class="room-card-content">
-          <div class="room-card-top">
-            <div class="room-card-name"></div>
-            <div class="room-card-actions">
-              <button type="button" class="pin-btn ${room.pinned ? "is-pinned" : ""}" title="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-label="${room.pinned ? "ピン止め解除" : "上部にピン止め"}" aria-pressed="${Boolean(room.pinned)}">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                  <path d="M12 17v5"></path>
-                  <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
-                </svg>
-              </button>
-              <button type="button" class="room-card-edit" title="背景や名前を変更" aria-label="ルームを編集">
-                <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                  <path d="M12 20h9"></path>
-                  <path d="M16.5 3.5a2.121 2.121 0 0 1 3 3L7 19l-4 1 1-4L16.5 3.5z"></path>
-                </svg>
-              </button>
-            </div>
-          </div>
-          <div class="room-card-stats">
-            <span class="stat-item" title="コメント数">
-              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"></path>
-              </svg>
-              <span>${commentCount}</span>
-            </span>
-            ${
-              showMembers
-                ? `<span class="stat-item" title="入っている人数">
-                    <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                      <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
-                      <circle cx="12" cy="7" r="4"></circle>
-                    </svg>
-                    <span>${room.memberCount}</span>
-                  </span>`
-                : ""
-            }
-          </div>
-        </div>
-      `;
+    topLevelRooms.forEach((room) => {
+      const children = childrenByParent.get(room.id) || [];
+      const hasChildren = children.length > 0;
+      const isExpanded = hasChildren && expandedParentRoomIds.has(room.id);
 
-      card.querySelector(".room-card-name").textContent = room.name;
+      const group = document.createElement("div");
+      group.className =
+        "room-group" +
+        (hasChildren ? " is-has-children" : "") +
+        (isExpanded ? " is-expanded" : "");
 
-      card.addEventListener("click", (e) => {
-        if (e.target.closest(".room-card-edit") || e.target.closest(".pin-btn")) return;
-        selectRoom(room.id);
-      });
+      const stackWrap = document.createElement("div");
+      stackWrap.className = "room-card-stack";
 
-      card.addEventListener("keydown", (e) => {
-        if (e.key === "Enter" || e.key === " ") {
-          e.preventDefault();
-          selectRoom(room.id);
+      if (hasChildren && !isExpanded) {
+        const layerCount = Math.min(2, children.length);
+        stackWrap.classList.add(layerCount === 1 ? "has-stack-1" : "has-stack-2");
+        for (let i = layerCount; i >= 1; i -= 1) {
+          const backCard = document.createElement("div");
+          backCard.className = `room-stack-back is-layer-${i}`;
+          applyRoomBackground(backCard, children[i - 1]?.bgImage || room.bgImage);
+          backCard.setAttribute("aria-hidden", "true");
+          stackWrap.appendChild(backCard);
         }
-      });
+      }
 
-      card.querySelector(".pin-btn").addEventListener("click", (e) => {
-        e.stopPropagation();
-        toggleRoomPin(room.id);
-      });
+      stackWrap.appendChild(createRoomCardElement(room, { children, isExpanded, isChild: false }));
+      group.appendChild(stackWrap);
 
-      card.querySelector(".room-card-edit").addEventListener("click", (e) => {
-        e.stopPropagation();
-        openSidebarRoomPanel("edit", room.id);
-      });
+      if (hasChildren) {
+        const childrenAccordion = document.createElement("div");
+        childrenAccordion.className = "room-children-accordion" + (isExpanded ? " is-open" : "");
+        childrenAccordion.setAttribute("aria-hidden", String(!isExpanded));
 
-      roomListEl.appendChild(card);
+        const childrenInner = document.createElement("div");
+        childrenInner.className = "room-children-inner";
+
+        const childrenList = document.createElement("div");
+        childrenList.className = "room-children-list";
+
+        children.forEach((child) => {
+          const childItem = document.createElement("div");
+          childItem.className = "room-child-item";
+          childItem.appendChild(createRoomCardElement(child, { isChild: true }));
+          childrenList.appendChild(childItem);
+        });
+
+        childrenInner.appendChild(childrenList);
+        childrenAccordion.appendChild(childrenInner);
+        group.appendChild(childrenAccordion);
+      }
+
+      roomListEl.appendChild(group);
     });
   }
 
@@ -2098,6 +2269,7 @@
         childCard.addEventListener("click", () => {
           const child = state.rooms.find((r) => r.id === msg.childRoomId);
           if (!child) { alert("子チャットを読み込めません。親ルームのメンバーとして参加しているか確認してください。"); return; }
+          expandedParentRoomIds.add(room.id);
           state.selectedRoomId = child.id;
           state.isMobileChatOpen = true;
           saveState();
@@ -2141,7 +2313,6 @@
           }
         }
 
-
         if (msgImages.length === 1) {
           const img = document.createElement("img");
           img.className = "chat-image";
@@ -2169,48 +2340,90 @@
       wrap.appendChild(bubble);
       bodyTarget.appendChild(wrap);
 
-      // コメントの下：YouTubeコメント風の1つの👍ボタン＋返信＋時刻・既読
+      // コメントの下：リアクション・返信・アナウンス・編集/削除・既読
       const metaRow = document.createElement("div");
       metaRow.className = "comment-meta-row";
 
       const reactionStrip = document.createElement("div");
       reactionStrip.className = "reaction-strip";
       const currentReactions = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
-      Object.entries(currentReactions).forEach(([reactionId, users]) => {
-        const asset = (window.SOUNDWICH_REACTIONS || []).find((item) => item.id === reactionId);
-        if (!asset || !Array.isArray(users) || users.length === 0) return;
-        const reactionBtn = document.createElement("button");
-        reactionBtn.type = "button";
-        reactionBtn.className = "reaction-chip" + (users.includes(CURRENT_USER_ID) ? " is-selected" : "");
-        reactionBtn.title = asset.name;
-        reactionBtn.setAttribute("aria-label", `${asset.name} ${users.length}件`);
-        reactionBtn.appendChild(createReactionCanvas(asset));
-        const count = document.createElement("span"); count.textContent = String(users.length); reactionBtn.appendChild(count);
-        reactionBtn.addEventListener("click", () => toggleMessageReaction(room.id, msg, reactionId));
-        reactionStrip.appendChild(reactionBtn);
-      });
+      const visibleReactionEntries = Object.entries(currentReactions)
+        .filter(([reactionId, users]) =>
+          (window.SOUNDWICH_REACTIONS || []).some((item) => item.id === reactionId) &&
+          Array.isArray(users) &&
+          users.length > 0
+        )
+        .sort((a, b) => b[1].length - a[1].length)
+        .slice(0, 5);
+
+      if (visibleReactionEntries.length > 0) {
+        const chipsStack = document.createElement("div");
+        chipsStack.className = "reaction-chips-stack";
+        visibleReactionEntries.forEach(([reactionId, users]) => {
+          const asset = (window.SOUNDWICH_REACTIONS || []).find((item) => item.id === reactionId);
+          if (!asset) return;
+          const reactionBtn = document.createElement("button");
+          reactionBtn.type = "button";
+          reactionBtn.className = "reaction-chip" + (users.includes(CURRENT_USER_ID) ? " is-selected" : "");
+          reactionBtn.title = asset.name;
+          reactionBtn.setAttribute("aria-label", `${asset.name} ${users.length}件`);
+          reactionBtn.appendChild(createReactionCanvas(asset));
+          const count = document.createElement("span");
+          count.textContent = String(users.length);
+          reactionBtn.appendChild(count);
+          reactionBtn.addEventListener("click", () => toggleMessageReaction(room.id, msg, reactionId));
+          chipsStack.appendChild(reactionBtn);
+        });
+        reactionStrip.appendChild(chipsStack);
+      }
+
       const addReactionBtn = document.createElement("button");
       addReactionBtn.type = "button";
       addReactionBtn.className = "reaction-add-btn";
-      addReactionBtn.textContent = "+";
       addReactionBtn.title = "リアクションを追加";
       addReactionBtn.setAttribute("aria-label", "リアクションを追加");
+      addReactionBtn.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"></circle><path d="M8.5 14.5a4.5 4.5 0 0 0 7 0"></path><circle cx="9.25" cy="9.75" r="0.85" fill="currentColor" stroke="none"></circle><circle cx="14.75" cy="9.75" r="0.85" fill="currentColor" stroke="none"></circle></svg>`;
+
       const reactionPicker = document.createElement("div");
       reactionPicker.className = "reaction-picker";
-      reactionPicker.hidden = true;
-      let reactionPickerBuilt = false;
-      addReactionBtn.addEventListener("click", () => {
-        if (!reactionPickerBuilt) {
-          reactionPickerBuilt = true;
-          (window.SOUNDWICH_REACTIONS || []).forEach((asset) => {
-            const pick = document.createElement("button"); pick.type = "button"; pick.className = "reaction-pick"; pick.title = asset.name; pick.setAttribute("aria-label", asset.name);
-            pick.appendChild(createReactionCanvas(asset));
-            pick.addEventListener("click", () => { reactionPicker.hidden = true; toggleMessageReaction(room.id, msg, asset.id); });
-            reactionPicker.appendChild(pick);
+      reactionPicker.hidden = openReactionPickerMsgId !== msg.id;
+
+      const buildReactionPickerItems = () => {
+        if (reactionPicker.childNodes.length > 0) return;
+        (window.SOUNDWICH_REACTIONS || []).forEach((asset) => {
+          const pick = document.createElement("button");
+          pick.type = "button";
+          pick.className = "reaction-pick";
+          pick.title = asset.name;
+          pick.setAttribute("aria-label", asset.name);
+          const myCurrent = Array.isArray(currentReactions[asset.id]) && currentReactions[asset.id].includes(CURRENT_USER_ID);
+          if (myCurrent) pick.classList.add("is-selected");
+          pick.appendChild(createReactionCanvas(asset));
+          pick.addEventListener("click", (ev) => {
+            ev.stopPropagation();
+            closeAllReactionPickers();
+            toggleMessageReaction(room.id, msg, asset.id);
           });
+          reactionPicker.appendChild(pick);
+        });
+      };
+
+      if (!reactionPicker.hidden) buildReactionPickerItems();
+
+      addReactionBtn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const willOpen = reactionPicker.hidden;
+        closeAllReactionPickers();
+        if (willOpen) {
+          buildReactionPickerItems();
+          openReactionPickerMsgId = msg.id;
+          const btnRect = addReactionBtn.getBoundingClientRect();
+          const listRect = chatMessagesEl.getBoundingClientRect();
+          reactionPicker.classList.toggle("is-below", btnRect.top - listRect.top < 64);
+          reactionPicker.hidden = false;
         }
-        reactionPicker.hidden = !reactionPicker.hidden;
       });
+
       reactionStrip.append(addReactionBtn, reactionPicker);
       metaRow.appendChild(reactionStrip);
 
@@ -2227,9 +2440,11 @@
         if (msgType !== "poll" || msg.isAnnouncement) {
           const announceBtn = document.createElement("button");
           announceBtn.type = "button";
-          announceBtn.className = "message-owner-action announcement-toggle" + (msg.isAnnouncement ? " is-active" : "");
-          announceBtn.textContent = msg.isAnnouncement ? "アナウンス解除" : "アナウンスにする";
+          announceBtn.className = "yt-announce-btn" + (msg.isAnnouncement ? " is-active" : "");
+          announceBtn.title = msg.isAnnouncement ? "アナウンスを解除" : "このコメントをアナウンスにする";
           announceBtn.setAttribute("aria-label", msg.isAnnouncement ? "アナウンスを解除" : "このコメントをアナウンスにする");
+          announceBtn.setAttribute("aria-pressed", String(Boolean(msg.isAnnouncement)));
+          announceBtn.innerHTML = `<svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 10v4h4l5 4V6l-5 4H3z"></path><path d="M16 9a5 5 0 0 1 0 6"></path>${msg.isAnnouncement ? '<path d="M19 6a9 9 0 0 1 0 12"></path>' : ""}</svg>`;
           announceBtn.addEventListener("click", async () => {
             try {
               await BACKEND.setMessageAnnouncement(room.id, msg.id, !msg.isAnnouncement);
@@ -2369,15 +2584,30 @@
 
   async function toggleMessageReaction(roomId, msg, reactionId) {
     const previousReactions = JSON.parse(JSON.stringify(msg.reactions || {}));
-    const reactions = { ...(msg.reactions || {}) };
-    const users = Array.isArray(reactions[reactionId]) ? [...reactions[reactionId]] : [];
-    const index = users.indexOf(CURRENT_USER_ID);
-    if (index >= 0) users.splice(index, 1); else users.push(CURRENT_USER_ID);
-    if (users.length) reactions[reactionId] = users; else delete reactions[reactionId];
+    const prevEntries = msg.reactions && typeof msg.reactions === "object" ? msg.reactions : {};
+    const alreadyHadThis = Array.isArray(prevEntries[reactionId]) && prevEntries[reactionId].includes(CURRENT_USER_ID);
+    const reactions = {};
+
+    Object.entries(prevEntries).forEach(([key, users]) => {
+      if (!Array.isArray(users)) return;
+      const filtered = users.filter((id) => id !== CURRENT_USER_ID);
+      if (filtered.length > 0) reactions[key] = filtered;
+    });
+
+    if (!alreadyHadThis) {
+      reactions[reactionId] = [...(reactions[reactionId] || []), CURRENT_USER_ID];
+    }
+
     msg.reactions = reactions;
+    closeAllReactionPickers();
     renderChatPane();
-    try { await BACKEND.toggleReaction(roomId, msg.id, reactionId); }
-    catch (error) { msg.reactions = previousReactions; renderChatPane(); alert(`リアクションを保存できませんでした: ${error.message}`); }
+    try {
+      await BACKEND.toggleReaction(roomId, msg.id, reactionId);
+    } catch (error) {
+      msg.reactions = previousReactions;
+      renderChatPane();
+      alert(`リアクションを保存できませんでした: ${error.message}`);
+    }
   }
 
   function getConfirmedVoters(poll) {
@@ -2696,10 +2926,17 @@
   }
 
   function selectRoom(roomId) {
+    const targetRoom = state.rooms.find((r) => r.id === roomId);
+    if (targetRoom && targetRoom.isChildRoom && targetRoom.parentRoomId) {
+      expandedParentRoomIds.add(targetRoom.parentRoomId);
+    } else if (state.rooms.some((r) => r.isChildRoom && r.parentRoomId === roomId)) {
+      expandedParentRoomIds.add(roomId);
+    }
     state.selectedRoomId = roomId;
     state.isMobileChatOpen = true;
     isMobileBarOpen = false;
     isAnnouncementExpanded = false;
+    closeAllReactionPickers();
     setAddRoomChooser(false);
     setTopDrawer(null);
     setChatDrawer(null);
@@ -2717,6 +2954,7 @@
   function returnToRoomList() {
     state.isMobileChatOpen = false;
     isMobileBarOpen = false;
+    closeAllReactionPickers();
     setTopDrawer(null);
     setChatDrawer(null);
     setComposerDrawer(null);
@@ -2846,31 +3084,166 @@
     return `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
   }
 
+  function polarToCartesian(cx, cy, r, angleDegFromTop) {
+    const rad = ((angleDegFromTop - 90) * Math.PI) / 180;
+    return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
+  }
+
+  function createSvgWedgePath(cx, cy, r, startDeg, endDeg) {
+    const start = polarToCartesian(cx, cy, r, startDeg);
+    const end = polarToCartesian(cx, cy, r, endDeg);
+    const largeArc = endDeg - startDeg > 180 ? 1 : 0;
+    return `M ${cx} ${cy} L ${start.x.toFixed(2)} ${start.y.toFixed(2)} A ${r} ${r} 0 ${largeArc} 1 ${end.x.toFixed(2)} ${end.y.toFixed(2)} Z`;
+  }
+
   function renderRouletteInsideBubble(container, msg) {
     const data = msg.roulette || {};
-    const wheel = document.createElement("div"); wheel.className = "roulette-wheel";
     const options = Array.isArray(data.options) ? data.options : [];
-    const colors = ["#dbeafe", "#dcfce7", "#ffedd5", "#fce7f3", "#ede9fe", "#fef3c7", "#cffafe", "#e5e7eb"];
     const angle = Number(data.stopAngle) || 0;
-    const segments = options.map((_, i) => `${colors[i % colors.length]} ${(i / Math.max(1, options.length)) * 360}deg ${((i + 1) / Math.max(1, options.length)) * 360}deg`).join(", ");
-    wheel.style.background = options.length ? `conic-gradient(${segments})` : "#e5e7eb";
-    if (!rouletteAnimatedMsgIds.has(msg.id)) {
-      rouletteAnimatedMsgIds.add(msg.id);
-      wheel.style.transition = "none";
-      wheel.style.transform = "rotate(0deg)";
-      requestAnimationFrame(() => {
-        wheel.style.transition = "transform 2.8s cubic-bezier(.12,.72,.08,1)";
-        wheel.style.transform = `rotate(${angle}deg)`;
+    const selectedIndex = Math.max(0, Math.min(Number(data.selectedIndex) || 0, Math.max(0, options.length - 1)));
+    const winnerText = options[selectedIndex] || "未設定";
+
+    const title = document.createElement("div");
+    title.className = "roulette-title";
+    title.textContent = data.title || "ルーレット";
+
+    const stage = document.createElement("div");
+    stage.className = "roulette-stage";
+
+    const pointer = document.createElement("div");
+    pointer.className = "roulette-pointer";
+    pointer.setAttribute("aria-hidden", "true");
+
+    const wheel = document.createElement("div");
+    wheel.className = "roulette-wheel";
+
+    const svgNS = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(svgNS, "svg");
+    svg.setAttribute("viewBox", "0 0 220 220");
+    svg.setAttribute("class", "roulette-wheel-svg");
+    svg.setAttribute("aria-hidden", "true");
+
+    const cx = 110;
+    const cy = 110;
+    const r = 104;
+    const count = Math.max(1, options.length);
+    const segDeg = 360 / count;
+
+    if (options.length <= 1) {
+      const circle = document.createElementNS(svgNS, "circle");
+      circle.setAttribute("cx", String(cx));
+      circle.setAttribute("cy", String(cy));
+      circle.setAttribute("r", String(r));
+      circle.setAttribute("fill", ROULETTE_COLORS[0]);
+      svg.appendChild(circle);
+    } else {
+      options.forEach((opt, i) => {
+        const startDeg = i * segDeg;
+        const endDeg = (i + 1) * segDeg;
+        const midDeg = startDeg + segDeg / 2;
+
+        const path = document.createElementNS(svgNS, "path");
+        path.setAttribute("d", createSvgWedgePath(cx, cy, r, startDeg, endDeg));
+        path.setAttribute("fill", ROULETTE_COLORS[i % ROULETTE_COLORS.length]);
+        path.setAttribute("stroke", "#ffffff");
+        path.setAttribute("stroke-width", "2");
+        svg.appendChild(path);
+
+        const label = document.createElementNS(svgNS, "text");
+        const rawLabel = String(opt || "");
+        const shortLabel = rawLabel.length > 7 ? `${rawLabel.slice(0, 6)}…` : rawLabel;
+        const isLeftHalf = midDeg > 180;
+        const textX = isLeftHalf ? 54 : 166;
+        const rot = isLeftHalf ? midDeg + 90 : midDeg - 90;
+        label.setAttribute("x", String(textX));
+        label.setAttribute("y", String(cy));
+        label.setAttribute("text-anchor", "middle");
+        label.setAttribute("dominant-baseline", "central");
+        label.setAttribute("transform", `rotate(${rot.toFixed(2)} ${cx} ${cy})`);
+        label.setAttribute("class", "roulette-slice-label");
+        label.textContent = shortLabel;
+        svg.appendChild(label);
       });
+    }
+
+    const outerRing = document.createElementNS(svgNS, "circle");
+    outerRing.setAttribute("cx", String(cx));
+    outerRing.setAttribute("cy", String(cy));
+    outerRing.setAttribute("r", String(r));
+    outerRing.setAttribute("fill", "none");
+    outerRing.setAttribute("stroke", "rgba(15, 23, 42, 0.14)");
+    outerRing.setAttribute("stroke-width", "2.5");
+    svg.appendChild(outerRing);
+
+    wheel.appendChild(svg);
+
+    const centerHub = document.createElement("span");
+    centerHub.className = "roulette-center";
+    centerHub.textContent = "soundwich";
+
+    stage.append(pointer, wheel, centerHub);
+
+    if (!rouletteSpinStartTimes.has(msg.id)) {
+      const drawnAt = Number(data.drawnAtMs) || Number(msg.createdAtMs) || 0;
+      const ageMs = Date.now() - drawnAt;
+      if (drawnAt > 0 && ageMs >= 0 && ageMs < 15000) {
+        rouletteSpinStartTimes.set(msg.id, Date.now());
+      } else {
+        rouletteSpinStartTimes.set(msg.id, 0);
+        rouletteRevealedMsgIds.add(msg.id);
+      }
+    }
+
+    const startTime = rouletteSpinStartTimes.get(msg.id) || 0;
+    const elapsed = startTime > 0 ? Date.now() - startTime : ROULETTE_DURATION_MS;
+    const isSpinning = startTime > 0 && elapsed < ROULETTE_DURATION_MS && !rouletteRevealedMsgIds.has(msg.id);
+
+    const resultBox = document.createElement("div");
+    resultBox.className = "roulette-result-box" + (!isSpinning ? " is-revealed" : "");
+
+    const winnerWrap = document.createElement("span");
+    winnerWrap.className = "roulette-result-winner";
+    const winnerDot = document.createElement("span");
+    winnerDot.className = "roulette-opt-dot";
+    winnerDot.style.backgroundColor = ROULETTE_COLORS[selectedIndex % ROULETTE_COLORS.length];
+    const winnerLabel = document.createElement("span");
+    winnerLabel.textContent = isSpinning ? "抽選中…" : `結果：${winnerText}`;
+    winnerWrap.append(winnerDot, winnerLabel);
+    resultBox.appendChild(winnerWrap);
+
+    const legend = document.createElement("div");
+    legend.className = "roulette-legend";
+    const legendItems = [];
+    options.forEach((opt, i) => {
+      const item = document.createElement("span");
+      item.className = "roulette-legend-item" + (!isSpinning && i === selectedIndex ? " is-winner" : "");
+      const dot = document.createElement("span");
+      dot.className = "roulette-opt-dot";
+      dot.style.backgroundColor = ROULETTE_COLORS[i % ROULETTE_COLORS.length];
+      const text = document.createElement("span");
+      text.textContent = String(opt || "");
+      item.append(dot, text);
+      legend.appendChild(item);
+      legendItems.push(item);
+    });
+
+    if (isSpinning) {
+      wheel.style.setProperty("--roulette-end", `${angle}deg`);
+      wheel.style.animation = `soundwich-roulette-spin ${ROULETTE_DURATION_MS}ms cubic-bezier(0.12, 0.8, 0.14, 1) -${Math.max(0, elapsed)}ms forwards`;
+      const remaining = Math.max(50, ROULETTE_DURATION_MS - elapsed);
+      setTimeout(() => {
+        rouletteRevealedMsgIds.add(msg.id);
+        winnerLabel.textContent = `結果：${winnerText}`;
+        resultBox.classList.add("is-revealed");
+        if (legendItems[selectedIndex]) {
+          legendItems[selectedIndex].classList.add("is-winner");
+        }
+      }, remaining);
     } else {
       wheel.style.transform = `rotate(${angle}deg)`;
     }
-    const pointer = document.createElement("span"); pointer.className = "roulette-pointer"; pointer.textContent = "▼";
-    const center = document.createElement("span"); center.className = "roulette-center"; center.textContent = "soundwich";
-    wheel.append(pointer, center);
-    const title = document.createElement("strong"); title.className = "roulette-title"; title.textContent = data.title || "ルーレット";
-    const result = document.createElement("div"); result.className = "roulette-result"; result.textContent = `結果：${options[data.selectedIndex] || "未設定"}`;
-    container.append(title, wheel, result);
+
+    container.append(title, stage, resultBox, legend);
   }
 
   async function sendRouletteMessage(title, options) {
@@ -2906,6 +3279,7 @@
       await BACKEND.saveMessage(parent.id, card);
       if (!state.rooms.some((room) => room.id === child.id)) state.rooms.unshift(child);
       state.messagesByRoom[child.id] ||= [];
+      expandedParentRoomIds.add(parent.id);
       renderChatPane();
       state.selectedRoomId = child.id; state.isMobileChatOpen = true; saveState(); renderRoomList(); renderChatPane(); scrollChatToBottom();
     } catch (error) { alert(`子チャットを作成できませんでした: ${error.message}`); }
@@ -3583,8 +3957,7 @@
     }
   });
 
-
-  // インラインコンポーザー上ドロワー（投票 / アラーム）
+  // インラインコンポーザー上ドロワー（投票 / ルーレット）
   let draftPollOptions = ["", ""];
 
   function renderPollOptionsEditor() {
@@ -3839,6 +4212,14 @@
     const target = e.target;
 
     if (
+      openReactionPickerMsgId &&
+      !target.closest(".reaction-picker") &&
+      !target.closest(".reaction-add-btn")
+    ) {
+      closeAllReactionPickers();
+    }
+
+    if (
       isAddRoomChooserOpen &&
       !addRoomChooser.contains(target) &&
       !openAddRoomBtn.contains(target)
@@ -3943,6 +4324,7 @@
   chatMessagesEl.addEventListener("scroll", closeMobileActionMenu, { passive: true });
   document.addEventListener("keydown", (e) => {
     if (e.key === "Escape") {
+      closeAllReactionPickers();
       closeMobileActionMenu();
       if (userProfileModal && !userProfileModal.hidden) {
         closeUserProfileDialog();
@@ -4058,6 +4440,7 @@
     }
     sendMessage({ text: textVal, images: imagesToSend });
     chatInput.value = "";
+    resizeChatInput();
     hideMentionSuggestions();
     clearDraftImages();
   });
@@ -4093,7 +4476,6 @@
       chatInput.focus();
     }
   });
-
 
   // 初期描画
   applyThemePalette(state.themePalette);
