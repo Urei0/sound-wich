@@ -390,6 +390,11 @@
                 <p class="field-error" id="inviteError" hidden></p>
                 <p class="field-success" id="inviteSuccess" hidden></p>
                 <div class="member-inline-list" id="inviteMemberList"></div>
+                <div class="room-qr-block" id="roomQrBlock" hidden>
+                  <span class="inline-drawer-title">QRコードで招待</span>
+                  <div class="room-qr-box" id="roomQrBox" role="img" aria-label="ルーム参加用QRコード"></div>
+                  <button type="button" class="btn btn-sm" id="copyRoomLinkBtn">招待リンクをコピー</button>
+                </div>
               </div>
 
               <form class="chat-drawer-body" id="inlineRoomEditPanel" hidden>
@@ -536,6 +541,45 @@
             </div>
           </div>
 
+          <div class="accordion-wrap composer-drawer-wrap" id="botDrawerWrap" aria-hidden="true">
+            <div class="accordion-inner">
+              <form class="schedule-inline-drawer" id="botForm">
+                <div class="inline-drawer-head">
+                  <span class="inline-drawer-title">しゃべるボットを設定</span>
+                  <button type="button" class="text-close-btn" id="closeBotDrawerBtn" aria-label="閉じる">✕</button>
+                </div>
+                <input type="text" id="botNameInput" class="field-input" maxlength="20" placeholder="ボットの名前（例: ふわ太）">
+                <textarea id="botPersonaInput" class="field-input schedule-textarea" rows="2" maxlength="200" placeholder="性格・役割（例: 関西弁で明るく励ますボット）"></textarea>
+                <div class="schedule-trigger-detail">
+                  <span class="schedule-detail-label">しゃべるきっかけ</span>
+                  <select id="botTriggerSelect" class="field-input">
+                    <option value="keyword">キーワードが出たら</option>
+                    <option value="daily">毎日指定時刻</option>
+                    <option value="interval">◯時間ごと</option>
+                  </select>
+                </div>
+                <div class="schedule-trigger-detail" id="botKeywordPanel">
+                  <input type="text" id="botKeywordsInput" class="field-input" maxlength="120" placeholder="キーワード（カンマ区切り 例: おはよう, 疲れた）">
+                </div>
+                <div class="schedule-trigger-detail" id="botDailyPanel" hidden>
+                  <span class="schedule-detail-label">毎日</span>
+                  <input type="time" id="botDailyTimeInput" class="field-input schedule-time-input" value="09:00">
+                </div>
+                <div class="schedule-trigger-detail" id="botIntervalPanel" hidden>
+                  <span class="schedule-detail-label">毎</span>
+                  <input type="number" id="botIntervalHoursInput" class="field-input schedule-hours-input" min="1" max="24" value="3">
+                  <span class="schedule-detail-label">時間ごと</span>
+                </div>
+                <label class="schedule-detail-label"><input type="checkbox" id="botEnabledInput" checked> 有効にする</label>
+                <div class="poll-inline-controls">
+                  <span class="schedule-detail-label" id="botStatusText">1人1個まで・発言は20分に1回まで。何を話すかはGeminiが決めます。</span>
+                  <button type="submit" class="btn btn-primary btn-sm" id="botSubmitBtn">ボットを保存</button>
+                </div>
+                <p class="field-error" id="botFormError" hidden></p>
+              </form>
+            </div>
+          </div>
+
           <div class="accordion-wrap composer-drawer-wrap" id="scheduleDrawerWrap" aria-hidden="true">
             <div class="accordion-inner">
               <form class="schedule-inline-drawer" id="scheduleForm">
@@ -658,6 +702,17 @@
                 </span>
                 <span>予約コメント</span>
               </button>
+              <button type="button" class="composer-menu-item" id="openBotDrawerBtn" role="menuitem">
+                <span class="composer-menu-icon is-schedule" aria-hidden="true">
+                  <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                    <rect x="4" y="8" width="16" height="11" rx="3"></rect>
+                    <path d="M12 4v4"></path>
+                    <circle cx="9" cy="13" r="1"></circle>
+                    <circle cx="15" cy="13" r="1"></circle>
+                  </svg>
+                </span>
+                <span>ボット</span>
+              </button>
               <button type="button" class="composer-menu-item" id="openChildChatBtn" role="menuitem">
                 <span class="composer-menu-icon is-child-chat" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -731,6 +786,7 @@
       window.SoundwichLoader.show();
     })();
   </script>
+  <script src="qrcode.js"></script>
   <script src="reaction-assets.js"></script>
   <script src="firebase-config.js"></script>
   <script type="module" src="firebase-bootstrap.js"></script>
