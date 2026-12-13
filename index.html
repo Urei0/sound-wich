@@ -445,10 +445,14 @@
             </svg>
           </button>
 
+          <!-- スマホ長押しアクションメニュー（アナウンス / 返信 / コピー） -->
           <div class="mobile-msg-action-menu" id="mobileMsgActionMenu" hidden role="menu" aria-label="メッセージ操作">
-            <button type="button" class="mobile-action-btn" id="mobileActionLikeBtn" role="menuitem">
-              <span class="mobile-reaction-mark" aria-hidden="true">✦</span>
-              <span id="mobileActionLikeLabel">リアクション</span>
+            <button type="button" class="mobile-action-btn" id="mobileActionAnnounceBtn" role="menuitem">
+              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 10v4h4l5 4V6l-5 4H3z"></path>
+                <path d="M16 9a5 5 0 0 1 0 6"></path>
+              </svg>
+              <span id="mobileActionAnnounceLabel">アナウンス</span>
             </button>
             <button type="button" class="mobile-action-btn" id="mobileActionReplyBtn" role="menuitem">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
@@ -456,12 +460,6 @@
                 <path d="M20 18v-2a4 4 0 0 0-4-4H4"></path>
               </svg>
               <span>返信</span>
-            </button>
-            <button type="button" class="mobile-action-btn" id="mobileActionAiReplyBtn" role="menuitem">
-              <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-                <path d="M12 2L14.5 9.5L22 12L14.5 14.5L12 22L9.5 14.5L2 12L9.5 9.5Z"></path>
-              </svg>
-              <span>AI返信</span>
             </button>
             <button type="button" class="mobile-action-btn" id="mobileActionCopyBtn" role="menuitem">
               <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
