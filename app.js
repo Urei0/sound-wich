@@ -2,8 +2,29 @@
   "use strict";
 
   const STORAGE_KEY = "soundwich_ui_state_v10";
+  const PUSH_OPT_OUT_KEY = "soundwich_push_opt_out_v1";
   const CURRENT_USER_ID = window.SoundwichAuth.publicId;
   const BACKEND = window.SoundwichBackend;
+
+  function isPushOptedOut() {
+    try {
+      return localStorage.getItem(PUSH_OPT_OUT_KEY) === "1";
+    } catch {
+      return false;
+    }
+  }
+
+  function setPushOptedOut(optedOut) {
+    try {
+      if (optedOut) {
+        localStorage.setItem(PUSH_OPT_OUT_KEY, "1");
+      } else {
+        localStorage.removeItem(PUSH_OPT_OUT_KEY);
+      }
+    } catch {
+      // ignore storage limits
+    }
+  }
 
   const THEME_PALETTES = [
     {
@@ -1223,6 +1244,65 @@
     }
   }
 
+  let didAutoPushInit = false;
+  let gesturePushHandlerAttached = false;
+
+  function attachFirstGesturePushEnable() {
+    if (gesturePushHandlerAttached) return;
+    gesturePushHandlerAttached = true;
+
+    const onFirstGesture = (event) => {
+      document.removeEventListener("click", onFirstGesture, true);
+      if (isPushOptedOut()) return;
+      if (enablePushBtn && event.target instanceof Node && enablePushBtn.contains(event.target)) return;
+      if (!("Notification" in window) || Notification.permission !== "default") return;
+      // Call synchronously inside the click handler so iOS/Safari preserves the user gesture
+      BACKEND.enablePushNotifications()
+        .then(() => refreshPushUi())
+        .catch((error) => {
+          console.warn("初回操作での通知ON:", error);
+          refreshPushUi();
+        });
+    };
+
+    document.addEventListener("click", onFirstGesture, true);
+  }
+
+  async function autoEnablePushOnStartup() {
+    if (didAutoPushInit) return;
+    didAutoPushInit = true;
+    if (typeof BACKEND.getPushStatus !== "function" || typeof BACKEND.enablePushNotifications !== "function") return;
+    if (isPushOptedOut()) {
+      await refreshPushUi();
+      return;
+    }
+
+    try {
+      const status = await BACKEND.getPushStatus();
+      if (!status.supported || status.subscribed || status.permission === "denied") {
+        await refreshPushUi();
+        return;
+      }
+
+      // 許可済み、または自動許可ダイアログを出せるブラウザではそのままONにする
+      try {
+        await BACKEND.enablePushNotifications();
+      } catch (error) {
+        console.warn("起動時の自動通知ON:", error);
+      }
+
+      const after = await BACKEND.getPushStatus();
+      await refreshPushUi();
+
+      // iOS PWA / Safari などユーザー操作が必須の環境では、最初のタップ/クリック時に許可を求める
+      if (after.supported && !after.subscribed && after.permission === "default") {
+        attachFirstGesturePushEnable();
+      }
+    } catch (error) {
+      console.warn("通知ステータス確認:", error);
+    }
+  }
+
   function renderDeveloperModePanel() {
     if (!developerModePanel) return;
     const room = state.rooms.find((item) => item.id === state.selectedRoomId);
@@ -1567,15 +1647,15 @@
     wrapper.setAttribute("aria-label", "Gemini");
     wrapper.innerHTML =
       `<svg viewBox="0 0 32 32" width="100%" height="100%" aria-hidden="true" focusable="false" xmlns="http://www.w3.org/2000/svg">` +
-        `<circle cx="16" cy="16" r="16" fill="#ffffff"/>` +
-        `<g transform="translate(16 16) scale(0.7733) translate(-12 -12)">` +
-          `<defs><linearGradient id="${gradId}" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">` +
-            `<stop offset="0%" stop-color="#4285F4"/><stop offset="50%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/>` +
-          `</linearGradient></defs>` +
-          `<g class="gemini-icon__star">` +
-            `<path d="M12 1C12 7.07513 16.9249 12 23 12C16.9249 12 12 16.9249 12 23C12 16.9249 7.07513 12 1 12C7.07513 12 12 7.07513 12 1Z" fill="url(#${gradId})"/>` +
-          `</g>` +
-        `</g>` +
+      `<circle cx="16" cy="16" r="16" fill="#ffffff"/>` +
+      `<g transform="translate(16 16) scale(0.7733) translate(-12 -12)">` +
+      `<defs><linearGradient id="${gradId}" x1="2" y1="2" x2="22" y2="22" gradientUnits="userSpaceOnUse">` +
+      `<stop offset="0%" stop-color="#4285F4"/><stop offset="50%" stop-color="#9B72CB"/><stop offset="100%" stop-color="#D96570"/>` +
+      `</linearGradient></defs>` +
+      `<g class="gemini-icon__star">` +
+      `<path d="M12 1C12 7.07513 16.9249 12 23 12C16.9249 12 12 16.9249 12 23C12 16.9249 7.07513 12 1 12C7.07513 12 12 7.07513 12 1Z" fill="url(#${gradId})"/>` +
+      `</g>` +
+      `</g>` +
       `</svg>`;
     return wrapper;
   }
@@ -1955,10 +2035,9 @@
         <div class="room-card-top">
           <div class="room-card-name"></div>
           <div class="room-card-actions">
-            ${
-              isChild
-                ? ""
-                : `<button type="button" class="room-card-add-child" title="子チャットを追加" aria-label="子チャットを追加">
+            ${isChild
+        ? ""
+        : `<button type="button" class="room-card-add-child" title="子チャットを追加" aria-label="子チャットを追加">
                     <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true">
                       <line x1="12" y1="5" x2="12" y2="19"></line>
                       <line x1="5" y1="12" x2="19" y2="12"></line>
@@ -1970,7 +2049,7 @@
                       <path d="M9 10.76a2 2 0 0 1-1.11 1.79l-1.78.9A2 2 0 0 0 5 15.24V16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1v-.76a2 2 0 0 0-1.11-1.79l-1.78-.9A2 2 0 0 1 15 10.76V7a1 1 0 0 1 1-1 2 2 0 0 0 0-4H8a2 2 0 0 0 0 4 1 1 0 0 1 1 1z"></path>
                     </svg>
                   </button>`
-            }
+      }
             <button type="button" class="room-card-edit" title="背景や名前を変更" aria-label="ルームを編集">
               <svg viewBox="0 0 24 24" width="13" height="13" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 20h9"></path>
@@ -1989,20 +2068,18 @@
             </svg>
             <span>${commentCount}</span>
           </span>
-          ${
-            showMembers
-              ? `<span class="stat-item" title="入っている人数">
+          ${showMembers
+        ? `<span class="stat-item" title="入っている人数">
                   <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                     <path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"></path>
                     <circle cx="12" cy="7" r="4"></circle>
                   </svg>
                   <span>${room.memberCount}</span>
                 </span>`
-              : ""
-          }
-          ${
-            hasChildren
-              ? `<button type="button" class="room-stack-badge" title="${isExpanded ? "子チャットをたたむ" : "子チャットを展開"}" aria-expanded="${isExpanded}">
+        : ""
+      }
+          ${hasChildren
+        ? `<button type="button" class="room-stack-badge" title="${isExpanded ? "子チャットをたたむ" : "子チャットを展開"}" aria-expanded="${isExpanded}">
                   <svg viewBox="0 0 24 24" width="12" height="12" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                     <rect x="3" y="4" width="14" height="11" rx="2"></rect>
                     <path d="M7 19h11a2 2 0 0 0 2-2V8"></path>
@@ -2012,8 +2089,8 @@
                     <polyline points="6 9 12 15 18 9"></polyline>
                   </svg>
                 </button>`
-              : ""
-          }
+        : ""
+      }
         </div>
       </div>
     `;
@@ -2349,10 +2426,10 @@
         childCard.innerHTML =
           '<span class="child-chat-card-bg" aria-hidden="true"></span>' +
           '<span class="child-chat-card-icon" aria-hidden="true">' +
-            '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
-              '<rect x="4" y="4" width="13" height="11" rx="2.5"></rect>' +
-              '<path d="M9 19h9a2 2 0 0 0 2-2V9"></path>' +
-            '</svg>' +
+          '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+          '<rect x="4" y="4" width="13" height="11" rx="2.5"></rect>' +
+          '<path d="M9 19h9a2 2 0 0 0 2-2V9"></path>' +
+          '</svg>' +
           '</span>' +
           '<span class="child-chat-card-copy"><strong></strong><small>子チャットを開く</small></span>' +
           '<span class="child-chat-card-arrow" aria-hidden="true">›</span>';
@@ -3636,7 +3713,7 @@
     const talkId = pendingJoinTalkId;
     pendingJoinTalkId = "";
     if (!talkId) return;
-    try { window.history.replaceState(null, "", window.location.pathname + window.location.hash); } catch {}
+    try { window.history.replaceState(null, "", window.location.pathname + window.location.hash); } catch { }
     const joined = state.rooms.find((r) => (r.talkId || "").toLowerCase() === talkId);
     if (joined) { selectRoom(joined.id); return; }
     if (!confirm(`トークID「${talkId}」のルームに参加しますか？`)) return;
@@ -3898,7 +3975,7 @@
 
   function copyTextWithFeedback(text, buttonEl, defaultLabel) {
     if (navigator.clipboard && navigator.clipboard.writeText) {
-      navigator.clipboard.writeText(text).catch(() => {});
+      navigator.clipboard.writeText(text).catch(() => { });
     }
     if (buttonEl._copyTimer) {
       clearTimeout(buttonEl._copyTimer);
@@ -4635,8 +4712,10 @@
         if (status.subscribed) {
           if (confirm("この端末のプッシュ通知をOFFにしますか？")) {
             await BACKEND.disablePushNotifications();
+            setPushOptedOut(true);
           }
         } else {
+          setPushOptedOut(false);
           await BACKEND.enablePushNotifications();
         }
       } catch (error) {
@@ -5070,6 +5149,9 @@
         .catch((error) => console.warn("既読保存:", error));
     }
     if (activeChatDrawer === "invite") renderInviteDrawer();
-    if (ready) window.SoundwichLoader?.hide();
+    if (ready) {
+      window.SoundwichLoader?.hide();
+      autoEnablePushOnStartup();
+    }
   });
 })();
