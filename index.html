@@ -6,6 +6,13 @@
   <title>soundwich - トークルーム</title>
   <meta name="description" content="soundwichは、友だちや仲間と気軽に会話できるシンプルなトークルームです。">
   <link rel="canonical" href="https://urei0.github.io/sound-wich/">
+  <link rel="manifest" href="manifest.json">
+  <meta name="theme-color" content="#ffffff">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <meta name="apple-mobile-web-app-title" content="soundwich">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="soundwich">
   <meta property="og:title" content="soundwich - トークルーム">
@@ -86,7 +93,7 @@
           <!-- 設定パネル -->
           <div class="inline-drawer-inner" id="settingsDrawerPanel" hidden>
             <div class="inline-drawer-head">
-              <span class="inline-drawer-title">設定</span>
+              <span class="inline-drawer-title" id="settingsDrawerTitle">設定</span>
               <button type="button" class="text-close-btn" id="closeTopDrawerBtn1" aria-label="閉じる">✕</button>
             </div>
 
@@ -108,12 +115,23 @@
                   <p class="field-hint">このIDを相手に共有するとトークルームに招待してもらえます。</p>
                 </div>
 
+                <div class="field">
+                  <span class="field-label">スマホ・PC プッシュ通知</span>
+                  <div class="inline-id-row">
+                    <button type="button" class="btn btn-primary btn-sm" id="enablePushBtn">通知をONにする</button>
+                    <span class="field-hint" id="pushStatusText">未設定</span>
+                  </div>
+                  <p class="field-hint" id="pushIosHint" hidden>iPhoneは共有ボタン →「ホーム画面に追加」から開くと通知が使えます。</p>
+                </div>
               </div>
             </div>
             <section class="developer-mode-panel" id="developerModePanel" hidden>
               <div class="developer-mode-heading"><strong>開発者モード</strong><span>ルーム作成者のみ利用可能</span></div>
-              <p class="field-hint">設定アイコンを5回連続で押すと表示されます。権限はFirebase側でも確認します。</p>
-              <button type="button" class="btn btn-danger btn-sm" id="clearRoomDataBtn">このルームのコメントデータを全削除</button>
+              <p class="field-hint">設定アイコンまたは「設定」タイトルを5回連続で押すと表示されます。権限はFirebase側でも確認します。</p>
+              <div class="developer-actions-row">
+                <button type="button" class="btn btn-danger btn-sm" id="clearRoomDataBtn">コメントデータを全削除</button>
+                <button type="button" class="btn btn-danger btn-sm" id="devDeleteRoomBtn">このルームを完全削除</button>
+              </div>
               <div class="developer-member-list" id="developerMemberList"></div>
             </section>
           </div>
@@ -157,17 +175,13 @@
         </div>
       </section>
 
-      <!-- メイン2ペイン（PC: 左右分割 / スマホ: 右からスライドイン） -->
+      <!-- メイン2ペイン -->
       <main class="app-main" id="appMain">
-        <!-- 左ペイン：トークルーム一覧（新規作成時は下側を少し開けて一覧をチラ見せ） -->
         <aside class="room-sidebar" id="roomSidebar" aria-label="トークルーム一覧">
           <div class="room-list-view" id="roomListView">
-            <div class="room-list" id="roomList">
-              <!-- JSでカードを描画 -->
-            </div>
+            <div class="room-list" id="roomList"></div>
 
             <div class="sidebar-footer">
-              <!-- +ボタンを押した場所でアニメーション展開する選択UI -->
               <div class="add-room-chooser" id="addRoomChooser" aria-hidden="true">
                 <button type="button" class="chooser-action-btn" id="chooseCreateRoomBtn">
                   <svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
@@ -195,10 +209,8 @@
             </div>
           </div>
 
-          <!-- ルーム作成時に下側のトーク一覧チラ見せ部分をタップして戻す透明エリア -->
           <button type="button" class="room-peek-dismiss" id="roomPeekDismiss" aria-label="一覧へ" hidden></button>
 
-          <!-- シームレス展開：ルーム作成・編集・ID参加（アニメーションなし・下側を少し開けて一覧をチラ見せ） -->
           <div class="sidebar-inline-panel" id="sidebarRoomPanel" hidden>
             <div class="inline-drawer-head">
               <div class="inline-head-left">
@@ -303,9 +315,7 @@
           </div>
         </aside>
 
-        <!-- 右ペイン：トーク画面（PC/スマホ共通で上部ヘッダーの非表示・展開に対応） -->
         <section class="chat-pane" id="chatPane" aria-label="トーク画面">
-          <!-- ヘッダー非表示時のフローティング矢印（←：スマホ用）＆点々（⋯：PC/スマホ共通でヘッダー再表示） -->
           <button type="button" class="mobile-float-btn mobile-float-back" id="mobileFloatBackBtn" aria-label="一覧へ">
             <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
               <polyline points="15 18 9 12 15 6"></polyline>
@@ -318,7 +328,6 @@
             <span class="dot"></span>
           </button>
 
-          <!-- チャットヘッダー（PCでもスマホでも非表示⇔1列表示の切り替え可能） -->
           <div class="chat-header-shell" id="chatHeaderShell">
             <div class="chat-header-shell-inner">
               <div class="chat-header" id="chatHeader">
@@ -333,7 +342,6 @@
                   <span class="chat-room-sub" id="chatRoomSub">17人</span>
                 </button>
 
-                <!-- PCはホバー表示、スマホは1列ヘッダー内にコンパクト収容 -->
                 <div class="chat-header-reveal" id="chatHeaderReveal">
                   <button type="button" class="chat-room-id-chip" id="chatRoomIdBtn" title="グループIDをコピー">ID: grp-17</button>
                   <button type="button" class="icon-btn" id="openInviteBtn" title="ユーザーIDで招待" aria-label="ユーザーを招待">
@@ -351,7 +359,7 @@
                     </svg>
                   </button>
                   <button type="button" class="icon-btn chat-header-danger-btn" id="headerRoomActionBtn" title="ルームから退出 / 削除" aria-label="ルームから退出または削除"></button>
-                  <button type="button" class="icon-btn mobile-only-icon" id="mobileOpenSettingsBtn" title="テーマ・ID設定" aria-label="設定">
+                  <button type="button" class="icon-btn mobile-only-icon" id="mobileOpenSettingsBtn" title="テーマ・ID・通知設定" aria-label="設定">
                     <svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
                       <circle cx="12" cy="12" r="3"></circle>
                       <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"></path>
@@ -367,7 +375,6 @@
             </div>
           </div>
 
-          <!-- チャットヘッダー直下のシームレス展開：招待 / ルーム設定 -->
           <div class="accordion-wrap chat-inline-drawer" id="chatInlineDrawer" aria-hidden="true">
             <div class="accordion-inner">
               <div class="chat-drawer-body" id="inviteDrawerPanel" hidden>
@@ -410,7 +417,6 @@
             </div>
           </div>
 
-          <!-- コメントをアナウンスしたときの上部固定表示 -->
           <div class="chat-alarm-section announcement-section" id="chatAlarmSection" hidden>
             <button type="button" class="chat-alarm-bar" id="chatAlarmBar" aria-expanded="false">
               <span class="chat-alarm-icon announcement-icon" aria-hidden="true">
@@ -432,12 +438,13 @@
             </div>
           </div>
 
-          <div class="chat-messages" id="chatMessages">
-            <!-- JSでメッセージを描画 -->
-          </div>
-          <button type="button" class="chat-scroll-bottom" id="chatScrollBottomBtn" aria-label="最新のコメントへ移動" title="最新のコメントへ">↓</button>
+          <div class="chat-messages" id="chatMessages" role="log" aria-live="polite"></div>
+          <button type="button" class="chat-scroll-bottom" id="chatScrollBottomBtn" aria-label="一番下（最新のコメント）へ移動" title="最新のコメントへ" hidden>
+            <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9"></polyline>
+            </svg>
+          </button>
 
-          <!-- スマホ長押しアクションメニュー（リアクション / 返信 / AI返信 / コピー） -->
           <div class="mobile-msg-action-menu" id="mobileMsgActionMenu" hidden role="menu" aria-label="メッセージ操作">
             <button type="button" class="mobile-action-btn" id="mobileActionLikeBtn" role="menuitem">
               <span class="mobile-reaction-mark" aria-hidden="true">✦</span>
@@ -465,7 +472,6 @@
             </button>
           </div>
 
-          <!-- インライン投票作成バー（アニメーション展開） -->
           <div class="accordion-wrap composer-drawer-wrap" id="pollDrawerWrap" aria-hidden="true">
             <div class="accordion-inner">
               <form class="poll-inline-drawer" id="pollForm">
@@ -490,7 +496,6 @@
             </div>
           </div>
 
-          <!-- インラインルーレット作成バー -->
           <div class="accordion-wrap composer-drawer-wrap" id="rouletteDrawerWrap" aria-hidden="true">
             <div class="accordion-inner">
               <form class="roulette-inline-drawer" id="rouletteForm">
@@ -509,7 +514,6 @@
             </div>
           </div>
 
-          <!-- インライン子チャット作成バー -->
           <div class="accordion-wrap composer-drawer-wrap" id="childChatDrawerWrap" aria-hidden="true">
             <div class="accordion-inner">
               <form class="child-chat-inline-drawer" id="childChatForm">
@@ -522,7 +526,7 @@
                 </div>
                 <input type="text" id="childChatNameInput" class="field-input" maxlength="40" placeholder="子チャットの名前（例: 今日の連絡、雑談）" autocomplete="off" required>
                 <div class="child-bg-row">
-                  <span class="field-label">カラー・背景</span>
+                  <span class="field-label">カラー・背景（明るめのトーンで表示されます）</span>
                   <div class="bg-preset-grid bg-preset-grid-compact" id="childBgPresetGrid"></div>
                 </div>
                 <div class="poll-inline-controls">
@@ -534,7 +538,6 @@
             </div>
           </div>
 
-          <!-- インライン予約コメント設定バー -->
           <div class="accordion-wrap composer-drawer-wrap" id="scheduleDrawerWrap" aria-hidden="true">
             <div class="accordion-inner">
               <form class="schedule-inline-drawer" id="scheduleForm">
@@ -543,7 +546,7 @@
                   <button type="button" class="text-close-btn" id="closeScheduleDrawerBtn" aria-label="閉じる">✕</button>
                 </div>
 
-                <textarea id="scheduleTextInput" class="field-input schedule-textarea" rows="2" maxlength="1000" placeholder="自動送信するコメント（例: 今日の進捗を共有しましょう！）" required></textarea>
+                <textarea id="scheduleTextInput" class="field-input schedule-textarea" rows="2" maxlength="1000" placeholder="自動送信するコメント（例: 今日の進捗を共有しましょう！ / @gemini 今日の天気教えて）" required></textarea>
 
                 <div class="schedule-trigger-block">
                   <span class="field-label">送信トリガー</span>
@@ -611,13 +614,11 @@
             <span class="image-draft-count" id="imageDraftCount"></span>
           </div>
 
-          <!-- 入力欄：＋ボタン（5機能メニュー） → 複数行対応メッセージ入力 → 送信 -->
           <form class="chat-composer" id="chatForm">
             <input type="file" id="chatImageInput" accept="image/*" multiple hidden>
 
             <div class="mention-suggestions" id="mentionSuggestions" role="listbox" aria-label="メンション候補" hidden></div>
 
-            <!-- iPhoneメール風の浮き出しメニュー -->
             <div class="composer-plus-menu" id="composerPlusMenu" role="menu" aria-label="機能を追加" aria-hidden="true">
               <button type="button" class="composer-menu-item" id="menuImageBtn" role="menuitem">
                 <span class="composer-menu-icon is-image">
@@ -662,8 +663,10 @@
               <button type="button" class="composer-menu-item" id="openChildChatBtn" role="menuitem">
                 <span class="composer-menu-icon is-child-chat" aria-hidden="true">
                   <svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M20 11.5a7.5 7.5 0 0 1-7.5 7.5H6l-3 2v-6.5A7.5 7.5 0 0 1 10.5 7H13"></path>
-                    <path d="M15 3h6v6M21 3l-7 7"></path>
+                    <rect x="4" y="4" width="13" height="11" rx="2.5"></rect>
+                    <path d="M9 19h9a2 2 0 0 0 2-2V9"></path>
+                    <line x1="10.5" y1="7.5" x2="10.5" y2="11.5"></line>
+                    <line x1="8.5" y1="9.5" x2="12.5" y2="9.5"></line>
                   </svg>
                 </span>
                 <span>子チャットを作る</span>
@@ -709,7 +712,7 @@
     </section>
   </div>
 
-  <!-- 画像拡大表示（写真プレビュー用のみオーバーレイ） -->
+  <!-- 画像拡大表示 -->
   <div class="modal-backdrop" id="imageViewerModal" hidden>
     <div class="image-viewer-box">
       <button type="button" class="image-viewer-close" id="closeImageViewerBtn" aria-label="閉じる">&times;</button>
