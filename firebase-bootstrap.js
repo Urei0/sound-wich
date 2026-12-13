@@ -103,6 +103,20 @@ function safeInitialProfile(user, stored = {}) {
   };
 }
 
+function urlBase64ToUint8Array(base64String) {
+  const padding = "=".repeat((4 - (base64String.length % 4)) % 4);
+  const base64 = (base64String + padding).replace(/-/g, "+").replace(/_/g, "/");
+  const rawData = atob(base64);
+  const outputArray = new Uint8Array(rawData.length);
+  for (let i = 0; i < rawData.length; ++i) outputArray[i] = rawData.charCodeAt(i);
+  return outputArray;
+}
+
+async function makePushSubId(endpoint) {
+  const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(String(endpoint)));
+  return Array.from(new Uint8Array(buf)).slice(0, 12).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
 function computeNextScheduleMs({ triggerType, dailyTime, intervalHours, onceAtMs }, nowMs = Date.now()) {
   if (triggerType === "daily") {
     const hm = /^\d{2}:\d{2}$/.test(String(dailyTime || "")) ? dailyTime : "03:00";
@@ -156,7 +170,11 @@ function makeBackend(db, auth, user, profile) {
   const messagesRef = (roomId) => collection(db, "rooms", roomId, "messages");
   const schedulesRef = () => collection(db, "scheduledComments");
 
-  async function uploadImage(dataUrl, folder) {
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register("./sw.js").catch((err) => console.warn("SW register:", err));
+  }
+
+  async function uploadImage(dataUrl) {
     if (!dataUrl || !String(dataUrl).startsWith("data:image/")) return dataUrl || "";
     if (String(dataUrl).startsWith("data:image/svg+xml")) {
       throw new Error("SVG画像はアップロードできません。PNG/JPG/WebPを選択してください。");
@@ -181,9 +199,9 @@ function makeBackend(db, auth, user, profile) {
     return payload.secure_url;
   }
 
-  async function maybeUploadImage(value, folder) {
+  async function maybeUploadImage(value) {
     if (typeof value === "string" && value.startsWith("data:image/")) {
-      return uploadImage(value, folder);
+      return uploadImage(value);
     }
     return value || "";
   }
@@ -266,21 +284,12 @@ function makeBackend(db, auth, user, profile) {
     const roomDocument = roomRef(roomId);
     const stops = [];
     roomReadiness.set(roomId, {
-      room: false,
-      ownMember: false,
-      members: false,
-      messages: false,
-      announcements: false,
-      reactions: false,
-      schedules: false
+      room: false, ownMember: false, members: false, messages: false,
+      announcements: false, reactions: false, schedules: false
     });
 
     stops.push(onSnapshot(roomDocument, (snap) => {
-      if (!snap.exists()) {
-        stopRoomWatcher(roomId);
-        publish();
-        return;
-      }
+      if (!snap.exists()) { stopRoomWatcher(roomId); publish(); return; }
       roomData = snap.data();
       updateRoomCache();
       markRoomReady(roomId, "room");
@@ -424,8 +433,105 @@ function makeBackend(db, auth, user, profile) {
     };
   }
 
+  async function getPushStatus() {
+    const isIos = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === "MacIntel" && navigator.maxTouchPoints > 1);
+    const isStandalone = window.matchMedia?.("(display-mode: standalone)").matches || Boolean(navigator.standalone);
+    const supported = Boolean("serviceWorker" in navigator && "PushManager" in window && "Notification" in window);
+    const needsHomeScreenOnIos = isIos && !isStandalone;
+    if (!supported) {
+      return { supported: false, permission: "denied", subscribed: false, isStandalone, needsHomeScreenOnIos };
+    }
+    try {
+      const reg = await navigator.serviceWorker.ready;
+      const sub = await reg.pushManager.getSubscription();
+      return {
+        supported: true,
+        permission: Notification.permission,
+        subscribed: Boolean(sub) && Notification.permission === "granted",
+        isStandalone,
+        needsHomeScreenOnIos
+      };
+    } catch {
+      return { supported: false, permission: Notification.permission, subscribed: false, isStandalone, needsHomeScreenOnIos };
+    }
+  }
+
+  async function enablePushNotifications() {
+    const vapidKey = String(window.SOUNDWICH_VAPID_PUBLIC_KEY || "").trim();
+    if (!vapidKey) throw new Error("firebase-config.js に SOUNDWICH_VAPID_PUBLIC_KEY が設定されていません。");
+    if (!("serviceWorker" in navigator) || !("PushManager" in window) || !("Notification" in window)) {
+      throw new Error("このブラウザはプッシュ通知に対応していません。iPhoneの場合は共有→ホーム画面に追加してから開いてください。");
+    }
+    const perm = await Notification.requestPermission();
+    if (perm !== "granted") {
+      throw new Error("通知が許可されませんでした。ブラウザ／端末の設定から通知を許可してください。");
+    }
+    const reg = await navigator.serviceWorker.ready;
+    let sub = await reg.pushManager.getSubscription();
+    if (!sub) {
+      sub = await reg.pushManager.subscribe({
+        userVisibleOnly: true,
+        applicationServerKey: urlBase64ToUint8Array(vapidKey)
+      });
+    }
+    const jsonSub = sub.toJSON();
+    if (!jsonSub?.endpoint || !jsonSub?.keys?.p256dh || !jsonSub?.keys?.auth) {
+      throw new Error("プッシュ購読情報の取得に失敗しました。");
+    }
+    const subId = await makePushSubId(jsonSub.endpoint);
+    await setDoc(doc(db, "users", uid, "pushSubscriptions", subId), {
+      endpoint: jsonSub.endpoint,
+      p256dh: jsonSub.keys.p256dh,
+      auth: jsonSub.keys.auth,
+      userAgent: navigator.userAgent.slice(0, 120),
+      updatedAtMs: Date.now()
+    });
+    return true;
+  }
+
+  async function disablePushNotifications() {
+    if (!("serviceWorker" in navigator)) return;
+    const reg = await navigator.serviceWorker.ready;
+    const sub = await reg.pushManager.getSubscription();
+    if (sub) {
+      const subId = await makePushSubId(sub.endpoint);
+      await sub.unsubscribe().catch(() => {});
+      await deleteDoc(doc(db, "users", uid, "pushSubscriptions", subId)).catch(() => {});
+    }
+  }
+
+  async function callWorker(payload) {
+    const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
+    if (!workerUrl) throw new Error("Worker URLが未設定です。");
+    const idToken = await user.getIdToken();
+    const res = await fetch(workerUrl, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${idToken}` },
+      body: JSON.stringify(payload)
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || `Worker error (${res.status})`);
+    return data;
+  }
+
+  function notifyRoomNewMessage(roomId, roomName, bodyText) {
+    const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
+    if (!workerUrl || !roomId) return;
+    callWorker({
+      type: "notify",
+      roomId,
+      roomName: roomName || "",
+      senderName: profile.name || "ユーザー",
+      body: String(bodyText || "新しいメッセージ").slice(0, 120)
+    }).catch((err) => console.warn("push notify:", err));
+  }
+
+  async function fetchLinkPreview(url) {
+    return callWorker({ type: "linkPreview", url });
+  }
+
   async function createRoom(room) {
-    const bgImage = await maybeUploadImage(room.bgImage, "room-backgrounds");
+    const bgImage = await maybeUploadImage(room.bgImage);
     const id = `room_${uid.slice(0, 8)}_${Date.now().toString(36)}`;
     const roomDocument = roomRef(id);
     const memberDocument = memberRef(id);
@@ -447,22 +553,11 @@ function makeBackend(db, auth, user, profile) {
       if (talkSnap.exists()) throw new Error("このトークIDは既に使われています。IDを再生成してください。");
       tx.set(roomDocument, data);
       tx.set(memberDocument, {
-        uid,
-        publicId,
-        name: profile.name,
-        bio: profile.bio || "",
-        color: profile.avatarColor,
-        image: profile.avatarImage || "",
-        pinned: false,
-        joinedAtMs: now
+        uid, publicId, name: profile.name, bio: profile.bio || "",
+        color: profile.avatarColor, image: profile.avatarImage || "", pinned: false, joinedAtMs: now
       });
       tx.set(membershipDocument, {
-        roomId: id,
-        talkId: room.talkId,
-        name: room.name,
-        bgImage,
-        pinned: false,
-        joinedAtMs: now
+        roomId: id, talkId: room.talkId, name: room.name, bgImage, pinned: false, joinedAtMs: now
       });
       tx.set(talkDocument, { roomId: id, createdBy: uid, createdAtMs: now });
     });
@@ -475,7 +570,7 @@ function makeBackend(db, auth, user, profile) {
     const parentData = parentSnap.data();
     const parentMembersSnap = await getDocs(collection(db, "rooms", parentRoomId, "members"));
     if (!parentMembersSnap.docs.some((item) => item.id === uid)) throw new Error("親ルームのメンバーではありません。");
-    const childBg = bgImageOverride ? await maybeUploadImage(bgImageOverride, "room-backgrounds") : (parentData.bgImage || "");
+    const childBg = bgImageOverride ? await maybeUploadImage(bgImageOverride) : (parentData.bgImage || "");
     const childId = `child_${uid.slice(0, 7)}_${Date.now().toString(36)}`;
     const now = Date.now();
     const childData = {
@@ -498,24 +593,13 @@ function makeBackend(db, auth, user, profile) {
       const member = memberDoc.data();
       const memberUid = member.uid || memberDoc.id;
       batch.set(memberRef(childId, memberUid), {
-        uid: memberUid,
-        publicId: member.publicId || "",
-        name: member.name || "ユーザー",
-        bio: member.bio || "",
-        color: member.color || "#4285f4",
-        image: member.image || "",
-        pinned: false,
-        joinedAtMs: now
+        uid: memberUid, publicId: member.publicId || "", name: member.name || "ユーザー",
+        bio: member.bio || "", color: member.color || "#4285f4", image: member.image || "",
+        pinned: false, joinedAtMs: now
       });
       batch.set(membershipRef(memberUid, childId), {
-        roomId: childId,
-        talkId: "",
-        name: childData.name,
-        bgImage: childData.bgImage,
-        parentRoomId,
-        isChildRoom: true,
-        pinned: false,
-        joinedAtMs: now
+        roomId: childId, talkId: "", name: childData.name, bgImage: childData.bgImage,
+        parentRoomId, isChildRoom: true, pinned: false, joinedAtMs: now
       });
       writes += 2;
       if (writes >= 450) { commits.push(batch.commit()); batch = writeBatch(db); writes = 0; }
@@ -526,7 +610,7 @@ function makeBackend(db, auth, user, profile) {
   }
 
   async function updateRoom(roomId, patch) {
-    const bgImage = patch.bgImage ? await maybeUploadImage(patch.bgImage, "room-backgrounds") : patch.bgImage;
+    const bgImage = patch.bgImage ? await maybeUploadImage(patch.bgImage) : patch.bgImage;
     await updateDoc(roomRef(roomId), { name: patch.name, bgImage, updatedAtMs: Date.now() });
     return { ...patch, bgImage };
   }
@@ -551,12 +635,11 @@ function makeBackend(db, auth, user, profile) {
       getDocs(query(schedulesRef(), where("roomId", "==", targetId))).catch(() => ({ docs: [] }))
     ]);
 
-    const subRefs = [
+    await deleteDocsInChunks([
       ...messagesSnap.docs.map((d) => d.ref),
       ...reactionsSnap.docs.map((d) => d.ref),
       ...schedulesSnap.docs.map((d) => d.ref)
-    ];
-    await deleteDocsInChunks(subRefs);
+    ]);
 
     const memberRefs = [];
     membersSnap.docs.forEach((mDoc) => {
@@ -576,9 +659,7 @@ function makeBackend(db, auth, user, profile) {
     const targetSnap = await getDoc(roomRef(roomId));
     if (!targetSnap.exists()) return;
     const targetData = targetSnap.data();
-    if (targetData.createdBy !== uid) {
-      throw new Error("このルームを削除できるのは製作者のみです。");
-    }
+    if (targetData.createdBy !== uid) throw new Error("このルームを削除できるのは製作者のみです。");
 
     const childIds = new Set();
     if (!targetData.isChildRoom) {
@@ -592,7 +673,6 @@ function makeBackend(db, auth, user, profile) {
       });
     }
 
-    // 子チャットを先に削除（親ルーム存在中に isParentRoomOwner 権限で消すため）
     for (const childId of childIds) {
       await deleteSingleRoomTreeDoc(childId);
       stopRoomWatcher(childId);
@@ -621,22 +701,11 @@ function makeBackend(db, auth, user, profile) {
         return false;
       }
       tx.set(targetMember, {
-        uid,
-        publicId,
-        name: profile.name,
-        bio: profile.bio || "",
-        color: profile.avatarColor,
-        image: profile.avatarImage || "",
-        pinned: false,
-        joinedAtMs: now
+        uid, publicId, name: profile.name, bio: profile.bio || "",
+        color: profile.avatarColor, image: profile.avatarImage || "", pinned: false, joinedAtMs: now
       });
       tx.set(ownMembership, {
-        roomId,
-        talkId: r.talkId,
-        name: r.name,
-        bgImage: r.bgImage || "",
-        pinned: false,
-        joinedAtMs: now
+        roomId, talkId: r.talkId, name: r.name, bgImage: r.bgImage || "", pinned: false, joinedAtMs: now
       });
       result = { id: roomId, ...r, memberCount: (Number(r.memberCount) || 0) + 1, alreadyJoined: false };
       return true;
@@ -658,12 +727,9 @@ function makeBackend(db, auth, user, profile) {
     if (!snap.exists()) return null;
     const data = snap.data();
     return {
-      uid: data.uid,
-      id: data.publicId || targetPublicId,
-      name: data.name || "ユーザー",
-      bio: data.bio || "",
-      color: data.avatarColor || "#4285f4",
-      image: data.avatarImage || ""
+      uid: data.uid, id: data.publicId || targetPublicId,
+      name: data.name || "ユーザー", bio: data.bio || "",
+      color: data.avatarColor || "#4285f4", image: data.avatarImage || ""
     };
   }
 
@@ -681,22 +747,11 @@ function makeBackend(db, auth, user, profile) {
       if (!roomSnap.exists()) throw new Error("ルームが見つかりません。");
       const room = roomSnap.data();
       tx.set(targetMemberRef, {
-        uid: target.uid,
-        publicId: target.id,
-        name: target.name,
-        bio: target.bio || "",
-        color: target.color,
-        image: target.image,
-        pinned: false,
-        joinedAtMs: now
+        uid: target.uid, publicId: target.id, name: target.name, bio: target.bio || "",
+        color: target.color, image: target.image, pinned: false, joinedAtMs: now
       });
       tx.set(targetMembershipRef, {
-        roomId,
-        talkId: room.talkId,
-        name: room.name,
-        bgImage: room.bgImage || "",
-        pinned: false,
-        joinedAtMs: now
+        roomId, talkId: room.talkId, name: room.name, bgImage: room.bgImage || "", pinned: false, joinedAtMs: now
       });
       tx.update(targetRoomRef, { memberCount: increment(1) });
     });
@@ -704,7 +759,7 @@ function makeBackend(db, auth, user, profile) {
   }
 
   async function saveMessage(roomId, message) {
-    const uploadedImages = await Promise.all((message.images || []).slice(0, 5).map((src) => maybeUploadImage(src, "chat-images")));
+    const uploadedImages = await Promise.all((message.images || []).slice(0, 5).map((src) => maybeUploadImage(src)));
     const image = uploadedImages[0] || "";
     const payload = {
       type: message.type || (uploadedImages.length ? "image" : "text"),
@@ -719,6 +774,7 @@ function makeBackend(db, auth, user, profile) {
       replyTo: message.replyTo || null,
       poll: message.poll || null,
       roulette: message.roulette || null,
+      linkPreview: message.linkPreview || null,
       childRoomId: message.childRoomId || "",
       childRoomName: message.childRoomName || "",
       likes: [],
@@ -730,6 +786,19 @@ function makeBackend(db, auth, user, profile) {
     batch.set(doc(db, "rooms", roomId, "messages", message.id), payload);
     batch.update(roomRef(roomId), { commentCount: increment(1), lastActivityAtMs: payload.createdAtMs });
     await batch.commit();
+
+    if (message.type !== "system") {
+      const room = roomCache.get(roomId);
+      const previewText = message.poll
+        ? `投票: ${message.poll.question}`
+        : message.roulette
+          ? `ルーレット: ${message.roulette.title || "抽選"}`
+          : message.childRoomName
+            ? `子チャット「${message.childRoomName}」を作成しました`
+            : message.text || (uploadedImages.length ? "画像を送信しました" : "新しいメッセージ");
+      notifyRoomNewMessage(roomId, room?.name || "", previewText);
+    }
+
     return { ...message, image, images: uploadedImages };
   }
 
@@ -744,19 +813,13 @@ function makeBackend(db, auth, user, profile) {
 
   async function setMessageAnnouncement(roomId, messageId, enabled) {
     const ref = doc(db, "rooms", roomId, "messages", messageId);
-    await updateDoc(ref, {
-      isAnnouncement: Boolean(enabled),
-      announcementAtMs: enabled ? Date.now() : null
-    });
+    await updateDoc(ref, { isAnnouncement: Boolean(enabled), announcementAtMs: enabled ? Date.now() : null });
   }
 
   async function deleteMessage(roomId, messageId) {
     const batch = writeBatch(db);
     batch.delete(doc(db, "rooms", roomId, "messages", messageId));
-    batch.update(roomRef(roomId), {
-      commentCount: increment(-1),
-      lastActivityAtMs: Date.now()
-    });
+    batch.update(roomRef(roomId), { commentCount: increment(-1), lastActivityAtMs: Date.now() });
     await batch.commit();
   }
 
@@ -822,10 +885,7 @@ function makeBackend(db, auth, user, profile) {
 
   async function toggleScheduledComment(scheduleId, enabled, scheduleData) {
     const nextRunAtMs = enabled ? computeNextScheduleMs(scheduleData, Date.now()) : null;
-    await updateDoc(doc(db, "scheduledComments", scheduleId), {
-      enabled: Boolean(enabled),
-      nextRunAtMs
-    });
+    await updateDoc(doc(db, "scheduledComments", scheduleId), { enabled: Boolean(enabled), nextRunAtMs });
   }
 
   async function deleteScheduledComment(scheduleId) {
@@ -833,30 +893,14 @@ function makeBackend(db, auth, user, profile) {
   }
 
   async function askGemini(roomId, prompt, history) {
-    const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
-    if (!workerUrl) {
-      throw new Error("Gemini Worker URLが未設定です。firebase-config.jsにCloudflare WorkerのURLを設定してください。");
-    }
-    const idToken = await user.getIdToken();
-    const response = await fetch(workerUrl, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        "Authorization": `Bearer ${idToken}`
-      },
-      body: JSON.stringify({
-        prompt: String(prompt || "このルームの直近の会話を要約してください。").slice(0, 1200),
-        history: (Array.isArray(history) ? history : []).slice(-30).map((item) => ({
-          name: String(item.name || "ユーザー").slice(0, 40),
-          text: String(item.text || "").slice(0, 1200)
-        }))
-      })
+    const payload = await callWorker({
+      prompt: String(prompt || "このルームの直近の会話を要約してください。").slice(0, 1200),
+      history: (Array.isArray(history) ? history : []).slice(-30).map((item) => ({
+        name: String(item.name || "ユーザー").slice(0, 40),
+        text: String(item.text || "").slice(0, 1200)
+      }))
     });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.answer) {
-      const message = payload.error || `Workerがエラーを返しました (HTTP ${response.status})`;
-      throw new Error(message);
-    }
+    if (!payload.answer) throw new Error("Geminiから回答を得られませんでした。");
 
     const now = Date.now();
     const messageId = `gemini_${now}_${Math.random().toString(36).slice(2, 7)}`;
@@ -882,26 +926,22 @@ function makeBackend(db, auth, user, profile) {
     batch.set(doc(db, "rooms", roomId, "messages", messageId), savedMessage);
     batch.update(roomRef(roomId), { commentCount: increment(1), lastActivityAtMs: now });
     await batch.commit();
+
+    const room = roomCache.get(roomId);
+    notifyRoomNewMessage(roomId, room?.name || "", `Gemini: ${savedMessage.text}`);
+
     return { id: messageId, roomId, ...savedMessage, createdAt: savedMessage.createdAtLabel };
   }
 
   async function generateStructuredContent(roomId, prompt, history, kind) {
-    const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
-    if (!workerUrl) throw new Error("Gemini Worker URLが未設定です。firebase-config.jsを確認してください。");
-    const idToken = await user.getIdToken();
     const schemaPrompt = kind === "poll"
       ? `次の依頼からチャット投票を作成してください。回答はJSONのみ。形式: {"question":"質問","options":["選択肢1","選択肢2"]}。選択肢は2〜6個。説明文、Markdown、コードフェンス、JavaScriptは絶対に付けないでください。依頼: ${String(prompt || "").slice(0, 1000)}`
       : `次の依頼からルーレットを作成してください。回答はJSONのみ。形式: {"title":"タイトル","options":["項目1","項目2"]}。項目は2〜8個。説明文、Markdown、コードフェンス、JavaScriptは絶対に付けないでください。依頼: ${String(prompt || "").slice(0, 1000)}`;
-    const response = await fetch(workerUrl, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", "Authorization": `Bearer ${idToken}` },
-      body: JSON.stringify({
-        prompt: schemaPrompt,
-        history: (Array.isArray(history) ? history : []).slice(-20).map((item) => ({ name: String(item.name || "ユーザー").slice(0, 40), text: String(item.text || "").slice(0, 800) }))
-      })
+    const payload = await callWorker({
+      prompt: schemaPrompt,
+      history: (Array.isArray(history) ? history : []).slice(-20).map((item) => ({ name: String(item.name || "ユーザー").slice(0, 40), text: String(item.text || "").slice(0, 800) }))
     });
-    const payload = await response.json().catch(() => ({}));
-    if (!response.ok || !payload.answer) throw new Error(payload.error || `Workerがエラーを返しました (HTTP ${response.status})`);
+    if (!payload.answer) throw new Error("回答が空でした。");
     const raw = String(payload.answer).trim().replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
     let parsed;
     try { parsed = JSON.parse(raw); } catch { throw new Error("Geminiの回答をJSONとして読み取れませんでした。依頼を具体的にして再試行してください。"); }
@@ -947,29 +987,18 @@ function makeBackend(db, auth, user, profile) {
     let hasWrite = false;
 
     otherSnaps.forEach((snap) => {
-      if (snap.exists()) {
-        batch.delete(snap.ref);
-        hasWrite = true;
-      }
+      if (snap.exists()) { batch.delete(snap.ref); hasWrite = true; }
     });
 
     if (targetSnap.exists()) {
       batch.delete(targetRef);
       hasWrite = true;
     } else {
-      batch.set(targetRef, {
-        messageId,
-        reactionId,
-        uid,
-        publicId,
-        createdAtMs: Date.now()
-      });
+      batch.set(targetRef, { messageId, reactionId, uid, publicId, createdAtMs: Date.now() });
       hasWrite = true;
     }
 
-    if (hasWrite) {
-      await batch.commit();
-    }
+    if (hasWrite) await batch.commit();
   }
 
   async function confirmPollVote(roomId, messageId, selectedOptionIds) {
@@ -1002,7 +1031,7 @@ function makeBackend(db, auth, user, profile) {
   }
 
   async function updateProfile(nextProfile) {
-    const avatarImage = await maybeUploadImage(nextProfile.avatarImage, "avatars");
+    const avatarImage = await maybeUploadImage(nextProfile.avatarImage);
     const updated = {
       name: String(nextProfile.name || "").trim().slice(0, 20),
       bio: String(nextProfile.bio || "").trim().slice(0, 160),
@@ -1014,13 +1043,8 @@ function makeBackend(db, auth, user, profile) {
     if (!updated.name) throw new Error("名前を入力してください。");
     await updateDoc(userRef, updated);
     await setDoc(publicUserRef, {
-      uid,
-      publicId,
-      name: updated.name,
-      bio: updated.bio,
-      avatarColor: updated.avatarColor,
-      avatarImage: updated.avatarImage,
-      updatedAtMs: updated.updatedAtMs
+      uid, publicId, name: updated.name, bio: updated.bio,
+      avatarColor: updated.avatarColor, avatarImage: updated.avatarImage, updatedAtMs: updated.updatedAtMs
     }, { merge: true });
 
     const memberships = await getDocs(userRoomMemberships());
@@ -1029,17 +1053,10 @@ function makeBackend(db, auth, user, profile) {
     const commits = [];
     memberships.docs.forEach((membership) => {
       batch.update(memberRef(membership.id), {
-        name: updated.name,
-        bio: updated.bio,
-        color: updated.avatarColor,
-        image: updated.avatarImage
+        name: updated.name, bio: updated.bio, color: updated.avatarColor, image: updated.avatarImage
       });
       count += 1;
-      if (count >= 450) {
-        commits.push(batch.commit());
-        batch = writeBatch(db);
-        count = 0;
-      }
+      if (count >= 450) { commits.push(batch.commit()); batch = writeBatch(db); count = 0; }
     });
     if (count) commits.push(batch.commit());
     await Promise.all(commits);
@@ -1063,6 +1080,10 @@ function makeBackend(db, auth, user, profile) {
 
   return {
     startSync,
+    getPushStatus,
+    enablePushNotifications,
+    disablePushNotifications,
+    fetchLinkPreview,
     createRoom,
     createChildRoom,
     updateRoom,
