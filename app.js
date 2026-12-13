@@ -1874,7 +1874,7 @@
       : `「${room.name}」から退出しますか？\n再参加するにはトークIDが必要です。`;
     if (!confirm(leaveMsg)) return;
     try {
-      await BACKEND.leaveRoom(room.id);
+      await withLoader(() => BACKEND.leaveRoom(room.id));
       state.rooms = state.rooms.filter((item) => item.id !== room.id);
       delete state.messagesByRoom[room.id];
       delete state.schedulesByRoom[room.id];
@@ -3157,7 +3157,13 @@
     if (!room) return false;
     const history = (state.messagesByRoom[roomId] || []).filter((item) => normalizeMessageText(item.text) && item.type !== "system")
       .slice(-GEMINI_HISTORY_LIMIT).map((item) => ({ name: item.senderName || (item.senderType === "assistant" ? "Gemini" : "ユーザー"), text: item.text }));
-    const accepted = confirm(`Geminiに質問しますか？`);
+    const accepted = confirm(`Geminiに質問します。
+
+このルームの直近最大${GEMINI_HISTORY_LIMIT}件のテキスト会話と、今回の質問がGoogle Geminiへ送信されます。画像そのものは送信しません。
+
+無料枠では、送信内容がGoogleのサービス改善に利用される場合があります。住所・電話番号・パスワードなどの個人情報や、他の人に送信の同意を得ていない内容は含めないでください。
+
+続行しますか？`);
     if (!accepted) return false;
     const posted = await sendMessage({ text: questionText });
     if (!posted) return false;
@@ -3635,7 +3641,7 @@
     if (joined) { selectRoom(joined.id); return; }
     if (!confirm(`トークID「${talkId}」のルームに参加しますか？`)) return;
     try {
-      const joinedRoom = await BACKEND.joinRoomByTalkId(talkId);
+      const joinedRoom = await withLoader(() => BACKEND.joinRoomByTalkId(talkId));
       if (!state.rooms.some((r) => r.id === joinedRoom.id)) {
         state.rooms.unshift({
           id: joinedRoom.id, talkId: joinedRoom.talkId, createdBy: joinedRoom.createdBy || "",
@@ -3652,6 +3658,18 @@
       scrollChatToBottom();
     } catch (error) {
       alert(error.message || "ルームに参加できませんでした。");
+    }
+  }
+
+  // ロード画面付きで非同期処理を実行（描画が終わるまで少し表示を残す）
+  async function withLoader(task) {
+    const loader = window.SoundwichLoader;
+    if (loader) loader.show();
+    await new Promise((resolve) => requestAnimationFrame(() => requestAnimationFrame(resolve)));
+    try {
+      return await task();
+    } finally {
+      if (loader) setTimeout(() => loader.hide(), 250);
     }
   }
 
@@ -3743,7 +3761,7 @@
     const room = state.rooms.find((r) => r.id === state.selectedRoomId);
     if (!room) return;
     try {
-      const target = await BACKEND.inviteUser(room.id, targetId.toLowerCase());
+      const target = await withLoader(() => BACKEND.inviteUser(room.id, targetId.toLowerCase()));
       await BACKEND.saveMessage(room.id, {
         id: `sys_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
         type: "system",
@@ -4092,7 +4110,7 @@
         room.name = name;
         room.bgImage = updated.bgImage || draftRoomBg;
       } else {
-        const created = await BACKEND.createRoom({ talkId: draftTalkId, name, bgImage: draftRoomBg });
+        const created = await withLoader(() => BACKEND.createRoom({ talkId: draftTalkId, name, bgImage: draftRoomBg }));
         state.rooms.unshift(created);
         state.messagesByRoom[created.id] = [];
         state.schedulesByRoom[created.id] = [];
@@ -4119,7 +4137,7 @@
       return;
     }
     try {
-      const joinedRoom = await BACKEND.joinRoomByTalkId(inputId);
+      const joinedRoom = await withLoader(() => BACKEND.joinRoomByTalkId(inputId));
       if (!state.rooms.some((r) => r.id === joinedRoom.id)) {
         state.rooms.unshift({
           id: joinedRoom.id,
@@ -4438,7 +4456,7 @@
 
       if (childChatSubmitBtn) { childChatSubmitBtn.disabled = true; childChatSubmitBtn.textContent = "作成中…"; }
       try {
-        const child = await BACKEND.createChildRoom(parent.id, cleanName, draftChildBg);
+        const child = await withLoader(() => BACKEND.createChildRoom(parent.id, cleanName, draftChildBg));
         const card = {
           id: `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`,
           roomId: parent.id,
