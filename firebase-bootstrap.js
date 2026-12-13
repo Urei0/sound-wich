@@ -6,6 +6,10 @@ import {
   onAuthStateChanged,
   signInWithPopup,
   signInWithRedirect,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  sendPasswordResetEmail,
+  updateProfile,
   signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
@@ -43,7 +47,18 @@ gate.innerHTML = `
       </div>
       <span class="soundwich-auth-brand-name">soundwich</span>
     </div>
-    <p class="soundwich-auth-copy">Googleアカウントでログインして、トークルームを利用できます。</p>
+    <p class="soundwich-auth-copy">ログインして、トークルームを利用できます。</p>
+    <div class="soundwich-email-fields">
+      <input id="soundwichAuthName" type="text" autocomplete="name" placeholder="ユーザー名（新規登録時のみ）" maxlength="20" />
+      <input id="soundwichAuthEmail" type="email" autocomplete="email" placeholder="メールアドレス" />
+      <input id="soundwichAuthPassword" type="password" autocomplete="current-password" placeholder="パスワード（6文字以上）" />
+    </div>
+    <div class="soundwich-email-actions">
+      <button type="button" class="soundwich-email-primary" id="soundwichEmailSignIn">メールでログイン</button>
+      <button type="button" class="soundwich-email-secondary" id="soundwichEmailSignUp">新規登録</button>
+    </div>
+    <button type="button" class="soundwich-auth-reset" id="soundwichPasswordReset">パスワードを忘れた場合</button>
+    <div class="soundwich-auth-divider"><span>または</span></div>
     <button type="button" class="soundwich-google-button" id="soundwichGoogleSignIn">
       <span class="soundwich-google-mark" aria-hidden="true">G</span>
       Googleでログイン
@@ -65,13 +80,32 @@ style.textContent = `
 .soundwich-auth-copy{margin:12px 0 22px;color:#6b6259;font-size:14px;line-height:1.7}
 .soundwich-google-button{width:100%;display:flex;align-items:center;justify-content:center;gap:12px;padding:13px 16px;border:1px solid #d6d0c7;border-radius:10px;background:#fff;color:#29231e;font-size:15px;font-weight:700;cursor:pointer}
 .soundwich-google-button:hover{background:#faf8f5}.soundwich-google-button:disabled{opacity:.55;cursor:wait}
-.soundwich-google-mark{font-size:20px;font-weight:800;color:#4285f4}.soundwich-auth-status{min-height:22px;margin:14px 0 0;color:#b91c1c;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
+.soundwich-google-mark{font-size:20px;font-weight:800;color:#4285f4}
+.soundwich-email-fields{display:grid;gap:10px;margin:0 0 12px}
+.soundwich-email-fields input{box-sizing:border-box;width:100%;padding:12px 13px;border:1px solid #d6d0c7;border-radius:10px;background:#fff;color:#29231e;font:inherit;font-size:14px;outline:none}
+.soundwich-email-fields input:focus{border-color:#8b8175;box-shadow:0 0 0 3px rgba(139,129,117,.12)}
+.soundwich-email-actions{display:grid;grid-template-columns:1fr 1fr;gap:9px}
+.soundwich-email-primary,.soundwich-email-secondary{padding:12px 8px;border-radius:10px;font-size:14px;font-weight:700;cursor:pointer}
+.soundwich-email-primary{border:1px solid #29231e;background:#29231e;color:#fff}
+.soundwich-email-secondary{border:1px solid #d6d0c7;background:#fff;color:#29231e}
+.soundwich-email-primary:disabled,.soundwich-email-secondary:disabled{opacity:.55;cursor:wait}
+.soundwich-auth-reset{margin:12px 0 4px;border:0;background:transparent;color:#6b6259;font-size:12px;text-decoration:underline;cursor:pointer}
+.soundwich-auth-divider{display:flex;align-items:center;gap:12px;margin:16px 0;color:#9a9188;font-size:12px}
+.soundwich-auth-divider:before,.soundwich-auth-divider:after{content:"";height:1px;flex:1;background:#e8e3da}
+.soundwich-auth-status{min-height:22px;margin:14px 0 0;color:#b91c1c;font-size:12px;line-height:1.6;overflow-wrap:anywhere}
 @media(max-width:480px){.soundwich-auth-card{padding:28px 22px}.soundwich-auth-brand-name{font-size:26px}.soundwich-auth-mark{width:50px;height:50px}}
 `;
 document.head.appendChild(style);
 
 const statusEl = gate.querySelector("#soundwichAuthStatus");
 const loginButton = gate.querySelector("#soundwichGoogleSignIn");
+const emailInput = gate.querySelector("#soundwichAuthEmail");
+const passwordInput = gate.querySelector("#soundwichAuthPassword");
+const nameInput = gate.querySelector("#soundwichAuthName");
+const emailSignInButton = gate.querySelector("#soundwichEmailSignIn");
+const emailSignUpButton = gate.querySelector("#soundwichEmailSignUp");
+const passwordResetButton = gate.querySelector("#soundwichPasswordReset");
+const emailActionButtons = [emailSignInButton, emailSignUpButton, passwordResetButton];
 const AUTH_REDIRECT_PENDING_KEY = "soundwich_auth_redirect_pending";
 let appScriptLoaded = false;
 let currentAuthUser = null;
@@ -102,6 +136,11 @@ function formatAuthErrorMessage(error) {
   if (code === "auth/unauthorized-domain") {
     return "このドメインはFirebase Authenticationの「承認済みドメイン」に登録されていません。";
   }
+  if (code === "auth/email-already-in-use") return "このメールアドレスは既に登録されています。ログインをお試しください。";
+  if (code === "auth/invalid-email") return "メールアドレスの形式を確認してください。";
+  if (code === "auth/weak-password") return "パスワードが弱すぎます。6文字以上で設定してください。";
+  if (code === "auth/invalid-credential" || code === "auth/wrong-password" || code === "auth/user-not-found") return "メールアドレスまたはパスワードが正しくありません。";
+  if (code === "auth/too-many-requests") return "試行回数が多すぎます。しばらく待ってから再度お試しください。";
   if (
     isInAppBrowser() ||
     code === "auth/missing-initial-state" ||
@@ -1312,6 +1351,70 @@ function loadAppScript() {
   document.body.appendChild(script);
 }
 
+function setEmailActionsDisabled(disabled) {
+  emailActionButtons.forEach((button) => { button.disabled = disabled; });
+  loginButton.disabled = disabled;
+}
+
+function getEmailPassword() {
+  const email = String(emailInput.value || "").trim();
+  const password = String(passwordInput.value || "");
+  if (!email) throw new Error("メールアドレスを入力してください。");
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("メールアドレスの形式を確認してください。");
+  if (password.length < 6) throw new Error("パスワードは6文字以上で入力してください。");
+  return { email, password };
+}
+
+emailSignInButton.addEventListener("click", async () => {
+  if (!window.__soundwichAuth) return;
+  try {
+    const { email, password } = getEmailPassword();
+    setEmailActionsDisabled(true);
+    window.SoundwichLoader?.show();
+    setStatus("メールアドレスでログインしています…", false);
+    await signInWithEmailAndPassword(window.__soundwichAuth, email, password);
+  } catch (error) {
+    window.SoundwichLoader?.hide();
+    setStatus(formatAuthErrorMessage(error));
+    setEmailActionsDisabled(false);
+  }
+});
+
+emailSignUpButton.addEventListener("click", async () => {
+  if (!window.__soundwichAuth) return;
+  try {
+    const { email, password } = getEmailPassword();
+    const displayName = String(nameInput.value || "").trim().slice(0, 20);
+    if (!displayName) throw new Error("新規登録ではユーザー名を入力してください。");
+    setEmailActionsDisabled(true);
+    window.SoundwichLoader?.show();
+    setStatus("アカウントを作成しています…", false);
+    const credential = await createUserWithEmailAndPassword(window.__soundwichAuth, email, password);
+    await updateProfile(credential.user, { displayName });
+  } catch (error) {
+    window.SoundwichLoader?.hide();
+    setStatus(formatAuthErrorMessage(error));
+    setEmailActionsDisabled(false);
+  }
+});
+
+passwordResetButton.addEventListener("click", async () => {
+  if (!window.__soundwichAuth) return;
+  try {
+    const email = String(emailInput.value || "").trim();
+    if (!email) throw new Error("再設定メールを送るメールアドレスを入力してください。");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("メールアドレスの形式を確認してください。");
+    setEmailActionsDisabled(true);
+    setStatus("再設定メールを送信しています…", false);
+    await sendPasswordResetEmail(window.__soundwichAuth, email);
+    setStatus("パスワード再設定メールを送信しました。受信箱をご確認ください。", false);
+  } catch (error) {
+    setStatus(formatAuthErrorMessage(error));
+  } finally {
+    setEmailActionsDisabled(false);
+  }
+});
+
 loginButton.addEventListener("click", async () => {
   if (!window.__soundwichAuth) return;
   loginButton.disabled = true;
@@ -1361,7 +1464,7 @@ loginButton.addEventListener("click", async () => {
 if (!configIsReady()) {
   window.SoundwichLoader?.hide();
   gate.style.display = "grid";
-  loginButton.disabled = true;
+  setEmailActionsDisabled(true);
   setStatus("firebase-config.js のFirebase設定値を入力してからページを再読み込みしてください。");
 } else {
   try {
