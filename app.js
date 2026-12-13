@@ -3157,13 +3157,7 @@
     if (!room) return false;
     const history = (state.messagesByRoom[roomId] || []).filter((item) => normalizeMessageText(item.text) && item.type !== "system")
       .slice(-GEMINI_HISTORY_LIMIT).map((item) => ({ name: item.senderName || (item.senderType === "assistant" ? "Gemini" : "ユーザー"), text: item.text }));
-    const accepted = confirm(`Geminiに質問します。
-
-このルームの直近最大${GEMINI_HISTORY_LIMIT}件のテキスト会話と、今回の質問がGoogle Geminiへ送信されます。画像そのものは送信しません。
-
-無料枠では、送信内容がGoogleのサービス改善に利用される場合があります。住所・電話番号・パスワードなどの個人情報や、他の人に送信の同意を得ていない内容は含めないでください。
-
-続行しますか？`);
+    const accepted = confirm(`Geminiに質問しますか？`);
     if (!accepted) return false;
     const posted = await sendMessage({ text: questionText });
     if (!posted) return false;
