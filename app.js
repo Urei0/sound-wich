@@ -5,7 +5,6 @@
   const CURRENT_USER_ID = window.SoundwichAuth.publicId;
   const BACKEND = window.SoundwichBackend;
 
-  // 4色構成のテーマカラーパレット（背景・サーフェス/相手吹き出し・自分の吹き出し・アクセント）
   const THEME_PALETTES = [
     {
       id: "calm-slate",
@@ -124,7 +123,6 @@
     }
   ];
 
-  // モックユーザー一覧（ユーザーIDでの招待テスト用）
   const SAMPLE_USERS = {
     user_01: { id: "user_01", name: "あんみつ", color: "#4285f4" },
     user_02: { id: "user_02", name: "佐藤", color: "#34a853" },
@@ -133,7 +131,6 @@
     user_05: { id: "user_05", name: "加藤", color: "#0d9488" }
   };
 
-  // 色相・彩度を一定に保ち「明度だけ」を変えた落ち着いた上下グラデーション＆単色
   const BG_PRESETS = [
     {
       id: "indigo-grad",
@@ -192,6 +189,7 @@
     } catch {
       saved = {};
     }
+    const urlRoom = new URLSearchParams(window.location.search).get("room") || "";
     const profile = window.SoundwichAuth.profile;
     return {
       deviceMode: "auto",
@@ -203,8 +201,8 @@
         avatarColor: profile.avatarColor || "#4285f4",
         avatarImage: profile.avatarImage || ""
       },
-      selectedRoomId: saved.selectedRoomId || "",
-      isMobileChatOpen: false,
+      selectedRoomId: urlRoom || saved.selectedRoomId || "",
+      isMobileChatOpen: Boolean(urlRoom),
       rooms: [],
       directoryRooms: [],
       messagesByRoom: {},
@@ -219,7 +217,7 @@
         selectedRoomId: state.selectedRoomId || ""
       }));
     } catch {
-      // localStorage容量超過などは無視
+      // ignore storage limits
     }
   }
 
@@ -231,11 +229,10 @@
   let draftProfileImage = state.profile.avatarImage || "";
   let draftProfileColor = state.profile.avatarColor || AVATAR_COLORS[0];
 
-  // インライン展開状態の管理
-  let activeTopDrawer = null; // "settings" | "profile" | null
-  let activeChatDrawer = null; // "invite" | "room-edit" | null
+  let activeTopDrawer = null;
+  let activeChatDrawer = null;
   let isAnnouncementExpanded = false;
-  let activeComposerDrawer = null; // "poll" | "roulette" | "childChat" | "schedule" | null
+  let activeComposerDrawer = null;
   let isMobileBarOpen = false;
   let isPcHeaderCollapsed = false;
   let isAddRoomChooserOpen = false;
@@ -261,6 +258,8 @@
   const rouletteSpinStartTimes = new Map();
   const rouletteRevealedMsgIds = new Set();
   const expandedParentRoomIds = new Set();
+  const linkPreviewCache = new Map();
+  const linkPreviewInFlight = new Set();
   let openReactionPickerMsgId = null;
   let openReactionDetailMsgId = null;
   let draftChildParentId = "";
@@ -285,6 +284,7 @@
   let activeMentionMatch = null;
   let suppressNextBubbleClickUntil = 0;
   let wasMobileKeyboardOpen = false;
+  let lastKeyboardHeight = 0;
   let glassRafId = 0;
   const glassLastSize = { announcement: "", header: "", menu: "", chooser: "" };
 
@@ -331,13 +331,18 @@
 
   const topInlineDrawer = document.getElementById("topInlineDrawer");
   const settingsDrawerPanel = document.getElementById("settingsDrawerPanel");
+  const settingsDrawerTitle = document.getElementById("settingsDrawerTitle");
   const profileDrawerPanel = document.getElementById("profileDrawerPanel");
   const themePaletteList = document.getElementById("themePaletteList");
   const settingsUserIdDisplay = document.getElementById("settingsUserIdDisplay");
   const copySettingsUserIdBtn = document.getElementById("copySettingsUserIdBtn");
+  const enablePushBtn = document.getElementById("enablePushBtn");
+  const pushStatusText = document.getElementById("pushStatusText");
+  const pushIosHint = document.getElementById("pushIosHint");
   const developerModePanel = document.getElementById("developerModePanel");
   const developerMemberList = document.getElementById("developerMemberList");
   const clearRoomDataBtn = document.getElementById("clearRoomDataBtn");
+  const devDeleteRoomBtn = document.getElementById("devDeleteRoomBtn");
   let settingsTapCount = 0;
 
   const headerAvatarEl = document.getElementById("headerAvatar");
@@ -357,7 +362,6 @@
   const profileNameInput = document.getElementById("profileNameInput");
   const profileBioInput = document.getElementById("profileBioInput");
 
-  // チャットヘッダー＆展開ドロワー
   const chatPane = document.getElementById("chatPane");
   const mobileFloatBackBtn = document.getElementById("mobileFloatBackBtn");
   const chatDotsBtn = document.getElementById("chatDotsBtn");
@@ -391,7 +395,6 @@
   const inlineBgPresetGrid = document.getElementById("inlineBgPresetGrid");
   const leaveRoomBtn = document.getElementById("leaveRoomBtn");
 
-  // アナウンス表示セクション
   const chatAlarmSection = document.getElementById("chatAlarmSection");
   const chatAlarmBar = document.getElementById("chatAlarmBar");
   const chatAlarmTimeEl = document.getElementById("chatAlarmTime");
@@ -400,7 +403,6 @@
   const chatAlarmExpanded = document.getElementById("chatAlarmExpanded");
   const alarmListEl = document.getElementById("alarmList");
 
-  // チャット本文＆入力欄
   const chatMessagesEl = document.getElementById("chatMessages");
   const mobileMsgActionMenu = document.getElementById("mobileMsgActionMenu");
   const mobileActionLikeBtn = document.getElementById("mobileActionLikeBtn");
@@ -427,7 +429,6 @@
   const openScheduleDrawerBtn = document.getElementById("openScheduleDrawerBtn");
   const openChildChatBtn = document.getElementById("openChildChatBtn");
 
-  // 投票・ルーレット・子チャット・予約コメント作成ドロワー
   const pollDrawerWrap = document.getElementById("pollDrawerWrap");
   const pollForm = document.getElementById("pollForm");
   const closePollDrawerBtn = document.getElementById("closePollDrawerBtn");
@@ -471,7 +472,6 @@
   const scheduleListWrap = document.getElementById("scheduleListWrap");
   const scheduleListEl = document.getElementById("scheduleList");
 
-  // 画像ビューア・プロフィールモーダル
   const imageViewerModal = document.getElementById("imageViewerModal");
   const imageViewerImg = document.getElementById("imageViewerImg");
   const closeImageViewerBtn = document.getElementById("closeImageViewerBtn");
@@ -504,6 +504,12 @@
 
   function getCodePoints(str) {
     return Array.from(String(str || ""));
+  }
+
+  function extractFirstUrl(text) {
+    const match = String(text || "").match(/https?:\/\/[^\s<>"'「」『』（）()]+/i);
+    if (!match) return "";
+    return match[0].replace(/[。、.,!?！？]+$/, "");
   }
 
   function getMessageImages(msg) {
@@ -825,7 +831,7 @@
     bubble.addEventListener("pointerdown", (e) => {
       if (!isMobileLayoutActive()) return;
       if (e.button && e.button !== 0) return;
-      if (e.target.closest("button, input, label, select, textarea")) return;
+      if (e.target.closest("button, input, label, select, textarea, a")) return;
 
       clearTimer();
       startX = e.clientX;
@@ -1023,7 +1029,7 @@
           el.style.setProperty("--selected-ring-color", darkColor);
         }
       } catch {
-        // ignore CORS canvas errors
+        // ignore CORS errors
       }
     };
     img.src = targetBg;
@@ -1051,6 +1057,27 @@
       el.style.background = bgValue;
     }
     applySelectedRingColor(el, bgValue);
+  }
+
+  function applyChatPaneBackground(room) {
+    if (!chatPane || !chatMessagesEl) return;
+    if (room && room.isChildRoom) {
+      chatPane.classList.add("is-child-room-pane");
+      const bg = room.bgImage || BG_PRESETS[0].value;
+      const isImage =
+        bg.startsWith("data:") ||
+        bg.startsWith("http") ||
+        bg.startsWith("blob:") ||
+        bg.startsWith("/");
+      if (isImage) {
+        chatPane.style.setProperty("--child-pane-bg", `url("${bg}")`);
+      } else {
+        chatPane.style.setProperty("--child-pane-bg", bg);
+      }
+    } else {
+      chatPane.classList.remove("is-child-room-pane");
+      chatPane.style.removeProperty("--child-pane-bg");
+    }
   }
 
   function applyThemePalette(paletteId) {
@@ -1105,6 +1132,32 @@
     });
   }
 
+  async function refreshPushUi() {
+    if (!enablePushBtn || !pushStatusText) return;
+    const status = await BACKEND.getPushStatus();
+    if (pushIosHint) {
+      pushIosHint.hidden = !status.needsHomeScreenOnIos;
+    }
+    if (!status.supported) {
+      enablePushBtn.disabled = status.needsHomeScreenOnIos;
+      enablePushBtn.textContent = "通知をONにする";
+      pushStatusText.textContent = status.needsHomeScreenOnIos ? "ホーム画面に追加で有効化" : "このブラウザは非対応";
+      return;
+    }
+    enablePushBtn.disabled = false;
+    if (status.subscribed) {
+      enablePushBtn.textContent = "通知をOFFにする";
+      enablePushBtn.classList.remove("btn-primary");
+      enablePushBtn.classList.add("btn-secondary");
+      pushStatusText.textContent = "通知ON（この端末に届きます）";
+    } else {
+      enablePushBtn.textContent = "通知をONにする";
+      enablePushBtn.classList.remove("btn-secondary");
+      enablePushBtn.classList.add("btn-primary");
+      pushStatusText.textContent = status.permission === "denied" ? "ブラウザ設定でブロック中" : "通知OFF";
+    }
+  }
+
   function renderDeveloperModePanel() {
     if (!developerModePanel) return;
     const room = state.rooms.find((item) => item.id === state.selectedRoomId);
@@ -1125,8 +1178,8 @@
     });
   }
 
-  function setTopDrawer(mode) {
-    activeTopDrawer = activeTopDrawer === mode ? null : mode;
+  function setTopDrawer(mode, forceOpen = false) {
+    activeTopDrawer = (!forceOpen && activeTopDrawer === mode) ? null : mode;
     if (!activeTopDrawer) {
       topInlineDrawer.classList.remove("is-open");
       topInlineDrawer.setAttribute("aria-hidden", "true");
@@ -1138,6 +1191,7 @@
       renderThemePaletteList();
       renderDeviceMode();
       renderDeveloperModePanel();
+      refreshPushUi();
       settingsDrawerPanel.hidden = false;
       profileDrawerPanel.hidden = true;
     } else if (activeTopDrawer === "profile") {
@@ -1202,6 +1256,70 @@
       lastIndex = formatRegex.lastIndex;
     }
     if (lastIndex < text.length) appendMessageInlineTokens(container, text.slice(lastIndex), room);
+  }
+
+  function renderLinkPreviewCard(bubble, preview) {
+    if (!preview || !preview.url || !preview.title) return;
+    const card = document.createElement("a");
+    card.className = "link-preview-card";
+    card.href = preview.url;
+    card.target = "_blank";
+    card.rel = "noopener noreferrer";
+
+    if (preview.image) {
+      const thumb = document.createElement("img");
+      thumb.className = "link-preview-thumb";
+      thumb.src = preview.image;
+      thumb.alt = "";
+      thumb.loading = "lazy";
+      thumb.addEventListener("error", () => thumb.remove());
+      card.appendChild(thumb);
+    }
+
+    const body = document.createElement("div");
+    body.className = "link-preview-body";
+
+    const site = document.createElement("span");
+    site.className = "link-preview-site";
+    site.textContent = preview.siteName || new URL(preview.url).hostname;
+
+    const title = document.createElement("strong");
+    title.className = "link-preview-title";
+    title.textContent = preview.title;
+
+    body.append(site, title);
+
+    if (preview.description) {
+      const desc = document.createElement("span");
+      desc.className = "link-preview-desc";
+      desc.textContent = preview.description;
+      body.appendChild(desc);
+    }
+
+    card.appendChild(body);
+    bubble.appendChild(card);
+  }
+
+  function ensureLazyLinkPreview(url) {
+    if (!url || linkPreviewCache.has(url) || linkPreviewInFlight.has(url)) return;
+    linkPreviewInFlight.add(url);
+    BACKEND.fetchLinkPreview(url)
+      .then((preview) => {
+        linkPreviewCache.set(url, preview || null);
+        if (preview && preview.title) {
+          const prevScroll = chatMessagesEl.scrollTop;
+          const wasNearBottom = chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight < 60;
+          renderChatPane();
+          if (wasNearBottom) scrollChatToBottom();
+          else chatMessagesEl.scrollTop = prevScroll;
+        }
+      })
+      .catch(() => {
+        linkPreviewCache.set(url, null);
+      })
+      .finally(() => {
+        linkPreviewInFlight.delete(url);
+      });
   }
 
   function getMentionCandidate() {
@@ -1542,45 +1660,14 @@
     glassRafId = requestAnimationFrame(() => {
       glassRafId = 0;
       const inMobileChat = isMobileLayoutActive() && Boolean(state.isMobileChatOpen);
-      applyGlassRefractMap(
-        chatAlarmSection,
-        "lg-map-announcement",
-        "announcement",
-        22,
-        18,
-        "is-refracting-announcement",
-        inMobileChat && !chatAlarmSection.hidden
-      );
-      applyGlassRefractMap(
-        chatHeader,
-        "lg-map-header",
-        "header",
-        40,
-        20,
-        "is-refracting-header",
-        inMobileChat && Boolean(isMobileBarOpen)
-      );
-      applyGlassRefractMap(
-        mobileMsgActionMenu,
-        "lg-map-menu",
-        "menu",
-        24,
-        16,
-        "is-refracting-menu",
-        Boolean(mobileMsgActionMenu && !mobileMsgActionMenu.hidden)
-      );
-      applyGlassRefractMap(
-        addRoomChooser,
-        "lg-map-chooser",
-        "chooser",
-        30,
-        16,
-        "is-refracting-chooser",
-        Boolean(isAddRoomChooserOpen)
-      );
+      applyGlassRefractMap(chatAlarmSection, "lg-map-announcement", "announcement", 22, 18, "is-refracting-announcement", inMobileChat && !chatAlarmSection.hidden);
+      applyGlassRefractMap(chatHeader, "lg-map-header", "header", 40, 20, "is-refracting-header", inMobileChat && Boolean(isMobileBarOpen));
+      applyGlassRefractMap(mobileMsgActionMenu, "lg-map-menu", "menu", 24, 16, "is-refracting-menu", Boolean(mobileMsgActionMenu && !mobileMsgActionMenu.hidden));
+      applyGlassRefractMap(addRoomChooser, "lg-map-chooser", "chooser", 30, 16, "is-refracting-chooser", Boolean(isAddRoomChooserOpen));
     });
   }
 
+  // iPhone PWAでのスクロール震え対策：キーボードが開いていないときはvisualViewportの揺れを無視する
   function syncMobileViewportForKeyboard() {
     const mode = state.deviceMode || "auto";
     const isAutoMobile = mode === "auto" && window.innerWidth <= 768;
@@ -1590,18 +1677,48 @@
       viewportStage.style.removeProperty("--app-vv-offset-top");
       appFrame.classList.remove("is-keyboard-open");
       wasMobileKeyboardOpen = false;
+      lastKeyboardHeight = 0;
       return;
     }
 
-    viewportStage.style.setProperty("--app-vv-height", `${Math.round(vv.height)}px`);
-    viewportStage.style.setProperty("--app-vv-offset-top", `${Math.round(vv.offsetTop)}px`);
-    const isKeyboardOpen = vv.height < window.innerHeight * 0.85;
-    appFrame.classList.toggle("is-keyboard-open", isKeyboardOpen);
-    if (isKeyboardOpen && !wasMobileKeyboardOpen && document.activeElement === chatInput) {
+    const isKeyboardOpen = vv.height < window.innerHeight * 0.84;
+    if (!isKeyboardOpen) {
+      viewportStage.style.removeProperty("--app-vv-height");
+      viewportStage.style.setProperty("--app-vv-offset-top", "0px");
+      appFrame.classList.remove("is-keyboard-open");
+      wasMobileKeyboardOpen = false;
+      lastKeyboardHeight = 0;
+      return;
+    }
+
+    const roundedH = Math.round(vv.height);
+    if (Math.abs(roundedH - lastKeyboardHeight) >= 8 || !wasMobileKeyboardOpen) {
+      lastKeyboardHeight = roundedH;
+      viewportStage.style.setProperty("--app-vv-height", `${roundedH}px`);
+    }
+    viewportStage.style.setProperty("--app-vv-offset-top", `${Math.max(0, Math.round(vv.offsetTop))}px`);
+    appFrame.classList.add("is-keyboard-open");
+    if (!wasMobileKeyboardOpen && document.activeElement === chatInput) {
       requestAnimationFrame(() => scrollChatToBottom());
     }
-    wasMobileKeyboardOpen = isKeyboardOpen;
+    wasMobileKeyboardOpen = true;
     scheduleLiquidGlassUpdate();
+  }
+
+  function syncScrollableContainers() {
+    [chatMessagesEl, roomListEl].forEach((el) => {
+      if (!el) return;
+      const needsScroll = el.scrollHeight > el.clientHeight + 2;
+      el.classList.toggle("is-non-scrollable", !needsScroll);
+    });
+    updateScrollBottomButton();
+  }
+
+  function updateScrollBottomButton() {
+    if (!chatScrollBottomBtn || !chatMessagesEl) return;
+    const scrollable = chatMessagesEl.scrollHeight > chatMessagesEl.clientHeight + 24;
+    const distance = chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight;
+    chatScrollBottomBtn.hidden = !(scrollable && distance > 80);
   }
 
   function renderHeaderStateClasses() {
@@ -1914,6 +2031,7 @@
       empty.className = "room-list-empty";
       empty.textContent = "＋からルームを作成するか、トークIDで参加してください。";
       roomListEl.appendChild(empty);
+      requestAnimationFrame(syncScrollableContainers);
       return;
     }
 
@@ -1974,6 +2092,8 @@
 
       roomListEl.appendChild(group);
     });
+
+    requestAnimationFrame(syncScrollableContainers);
   }
 
   function updateHeaderRoomActionButtons(room) {
@@ -2022,6 +2142,7 @@
       chatRoomSubEl.textContent = "";
       chatRoomIdBtn.hidden = true;
       if (headerRoomActionBtn) headerRoomActionBtn.hidden = true;
+      applyChatPaneBackground(null);
       chatMessagesEl.innerHTML = "";
       const empty = document.createElement("div");
       empty.className = "chat-empty-state";
@@ -2030,6 +2151,7 @@
       chatAlarmSection.hidden = true;
       appMain.classList.remove("is-chat-open");
       renderHeaderStateClasses();
+      requestAnimationFrame(syncScrollableContainers);
       return;
     }
     chatRoomIdBtn.hidden = Boolean(room.isChildRoom || !room.talkId);
@@ -2043,6 +2165,7 @@
     chatRoomIdBtn.textContent = `ID: ${room.talkId || room.id}`;
     chatRoomSubEl.textContent = Number(room.memberCount) > 0 ? `${room.memberCount}人` : "";
     updateHeaderRoomActionButtons(room);
+    applyChatPaneBackground(room);
 
     renderAnnouncementSection();
     closeMobileActionMenu();
@@ -2154,11 +2277,23 @@
       } else if (msgType === "roulette" && msg.roulette) {
         renderRouletteInsideBubble(bubble, msg);
       } else if (msgType === "childChat" && msg.childRoomId) {
+        const childRoom = state.rooms.find((r) => r.id === msg.childRoomId);
         const childCard = document.createElement("button");
         childCard.type = "button";
         childCard.className = "child-chat-card";
-        childCard.innerHTML = '<span class="child-chat-card-icon" aria-hidden="true">↳</span><span class="child-chat-card-copy"><strong></strong><small>子チャットを開く</small></span><span class="child-chat-card-arrow" aria-hidden="true">›</span>';
-        childCard.querySelector("strong").textContent = msg.childRoomName || "子チャット";
+        childCard.innerHTML =
+          '<span class="child-chat-card-bg" aria-hidden="true"></span>' +
+          '<span class="child-chat-card-icon" aria-hidden="true">' +
+            '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round">' +
+              '<rect x="4" y="4" width="13" height="11" rx="2.5"></rect>' +
+              '<path d="M9 19h9a2 2 0 0 0 2-2V9"></path>' +
+            '</svg>' +
+          '</span>' +
+          '<span class="child-chat-card-copy"><strong></strong><small>子チャットを開く</small></span>' +
+          '<span class="child-chat-card-arrow" aria-hidden="true">›</span>';
+        childCard.querySelector("strong").textContent = childRoom?.name || msg.childRoomName || "子チャット";
+        const bgLayer = childCard.querySelector(".child-chat-card-bg");
+        applyRoomBackground(bgLayer, childRoom?.bgImage || room.bgImage);
         childCard.addEventListener("click", () => {
           const child = state.rooms.find((r) => r.id === msg.childRoomId);
           if (!child) { alert("子チャットを読み込めません。親ルームのメンバーとして参加しているか確認してください。"); return; }
@@ -2204,6 +2339,16 @@
             });
             bubble.appendChild(expandBtn);
           }
+
+          const firstUrl = extractFirstUrl(msg.text);
+          if (firstUrl) {
+            const resolvedPreview = msg.linkPreview || linkPreviewCache.get(firstUrl);
+            if (resolvedPreview && resolvedPreview.title) {
+              renderLinkPreviewCard(bubble, resolvedPreview);
+            } else if (!msg.linkPreview && !linkPreviewCache.has(firstUrl)) {
+              ensureLazyLinkPreview(firstUrl);
+            }
+          }
         }
 
         if (msgImages.length === 1) {
@@ -2233,7 +2378,6 @@
       wrap.appendChild(bubble);
       bodyTarget.appendChild(wrap);
 
-      // コメントの下：LINE風大きめ枠なし重ねリアクション（数字なし・最大5個・タップで詳細）＋スマイル＋返信＋アナウンスSVG
       const metaRow = document.createElement("div");
       metaRow.className = "comment-meta-row";
 
@@ -2518,6 +2662,8 @@
       pending.appendChild(layout);
       chatMessagesEl.appendChild(pending);
     }
+
+    requestAnimationFrame(syncScrollableContainers);
   }
 
   function createReactionCanvas(asset) {
@@ -2573,13 +2719,9 @@
   }
 
   function getConfirmedVoters(poll) {
-    if (Array.isArray(poll.confirmedVoterIds)) {
-      return poll.confirmedVoterIds;
-    }
+    if (Array.isArray(poll.confirmedVoterIds)) return poll.confirmedVoterIds;
     const set = new Set();
-    poll.options.forEach((opt) => {
-      (opt.voterIds || []).forEach((id) => set.add(id));
-    });
+    poll.options.forEach((opt) => (opt.voterIds || []).forEach((id) => set.add(id)));
     return Array.from(set);
   }
 
@@ -2590,21 +2732,13 @@
     const isEditing = editingPollVotes.has(msg.id);
     const showResults = Boolean(poll.isClosed) || (hasConfirmed && !isEditing);
 
-    const totalVotes = poll.options.reduce(
-      (sum, opt) => sum + (opt.voterIds ? opt.voterIds.length : 0),
-      0
-    );
-
+    const totalVotes = poll.options.reduce((sum, opt) => sum + (opt.voterIds ? opt.voterIds.length : 0), 0);
     const pendingIds = pendingPollSelections.get(msg.id) || [];
 
     const metaRow = document.createElement("div");
     metaRow.className = "poll-meta-row";
     const modeLabel = document.createElement("span");
-    modeLabel.textContent = poll.isClosed
-      ? "投票 · 締め切り済み"
-      : poll.allowMultiple
-        ? "投票 · 複数選択可"
-        : "投票 · 1つ選択";
+    modeLabel.textContent = poll.isClosed ? "投票 · 締め切り済み" : poll.allowMultiple ? "投票 · 複数選択可" : "投票 · 1つ選択";
     metaRow.appendChild(modeLabel);
     bubble.appendChild(metaRow);
 
@@ -2618,11 +2752,8 @@
 
     poll.options.forEach((opt) => {
       const voters = Array.isArray(opt.voterIds) ? opt.voterIds : [];
-      const votedByMe = showResults
-        ? voters.includes(CURRENT_USER_ID)
-        : pendingIds.includes(opt.id);
-      const pct =
-        showResults && totalVotes > 0 ? Math.round((voters.length / totalVotes) * 100) : 0;
+      const votedByMe = showResults ? voters.includes(CURRENT_USER_ID) : pendingIds.includes(opt.id);
+      const pct = showResults && totalVotes > 0 ? Math.round((voters.length / totalVotes) * 100) : 0;
 
       const btn = document.createElement("button");
       btn.type = "button";
@@ -2713,23 +2844,15 @@
       footerActions.appendChild(closeBtn);
     }
 
-    if (footerActions.childNodes.length > 0) {
-      footer.appendChild(footerActions);
-    }
-
+    if (footerActions.childNodes.length > 0) footer.appendChild(footerActions);
     bubble.appendChild(footer);
   }
 
   function selectPendingPollOption(msgId, optionId, allowMultiple) {
     const current = pendingPollSelections.get(msgId) || [];
-    let next;
-    if (allowMultiple) {
-      next = current.includes(optionId)
-        ? current.filter((id) => id !== optionId)
-        : [...current, optionId];
-    } else {
-      next = current.includes(optionId) ? [] : [optionId];
-    }
+    const next = allowMultiple
+      ? (current.includes(optionId) ? current.filter((id) => id !== optionId) : [...current, optionId])
+      : (current.includes(optionId) ? [] : [optionId]);
     pendingPollSelections.set(msgId, next);
     renderChatPane();
   }
@@ -2738,23 +2861,15 @@
     const msgs = state.messagesByRoom[roomId] || [];
     const msg = msgs.find((m) => m.id === msgId);
     if (!msg || !msg.poll || msg.poll.isClosed) return;
-
     const selected = pendingPollSelections.get(msgId) || [];
     if (selected.length === 0) return;
 
     msg.poll.options.forEach((opt) => {
       opt.voterIds = (opt.voterIds || []).filter((id) => id !== CURRENT_USER_ID);
-      if (selected.includes(opt.id)) {
-        opt.voterIds.push(CURRENT_USER_ID);
-      }
+      if (selected.includes(opt.id)) opt.voterIds.push(CURRENT_USER_ID);
     });
-
-    if (!Array.isArray(msg.poll.confirmedVoterIds)) {
-      msg.poll.confirmedVoterIds = getConfirmedVoters(msg.poll);
-    }
-    if (!msg.poll.confirmedVoterIds.includes(CURRENT_USER_ID)) {
-      msg.poll.confirmedVoterIds.push(CURRENT_USER_ID);
-    }
+    if (!Array.isArray(msg.poll.confirmedVoterIds)) msg.poll.confirmedVoterIds = getConfirmedVoters(msg.poll);
+    if (!msg.poll.confirmedVoterIds.includes(CURRENT_USER_ID)) msg.poll.confirmedVoterIds.push(CURRENT_USER_ID);
 
     pendingPollSelections.delete(msgId);
     editingPollVotes.delete(msgId);
@@ -2766,11 +2881,7 @@
     const msgs = state.messagesByRoom[roomId] || [];
     const msg = msgs.find((m) => m.id === msgId);
     if (!msg || !msg.poll || msg.poll.isClosed) return;
-
-    const myVotes = msg.poll.options
-      .filter((opt) => (opt.voterIds || []).includes(CURRENT_USER_ID))
-      .map((opt) => opt.id);
-
+    const myVotes = msg.poll.options.filter((opt) => (opt.voterIds || []).includes(CURRENT_USER_ID)).map((opt) => opt.id);
     pendingPollSelections.set(msgId, myVotes);
     editingPollVotes.add(msgId);
     renderChatPane();
@@ -2785,16 +2896,22 @@
     BACKEND.setPollClosed(roomId, msgId, msg.poll.isClosed).catch((error) => alert(`投票状態を保存できませんでした: ${error.message}`));
   }
 
-  function scrollChatToBottom() {
-    chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
-    if (chatScrollBottomBtn) chatScrollBottomBtn.hidden = true;
+  function scrollChatToBottom(smooth = false) {
+    if (smooth) {
+      chatMessagesEl.scrollTo({ top: chatMessagesEl.scrollHeight, behavior: "smooth" });
+    } else {
+      chatMessagesEl.scrollTop = chatMessagesEl.scrollHeight;
+    }
+    updateScrollBottomButton();
   }
 
-  if (chatScrollBottomBtn) chatScrollBottomBtn.addEventListener("click", scrollChatToBottom);
-  chatMessagesEl.addEventListener("scroll", () => {
-    const distance = chatMessagesEl.scrollHeight - chatMessagesEl.scrollTop - chatMessagesEl.clientHeight;
-    if (chatScrollBottomBtn) chatScrollBottomBtn.hidden = distance < 100;
-  }, { passive: true });
+  if (chatScrollBottomBtn) chatScrollBottomBtn.addEventListener("click", () => scrollChatToBottom(true));
+  chatMessagesEl.addEventListener("scroll", updateScrollBottomButton, { passive: true });
+  if (typeof ResizeObserver !== "undefined") {
+    const ro = new ResizeObserver(() => syncScrollableContainers());
+    ro.observe(chatMessagesEl);
+    ro.observe(roomListEl);
+  }
 
   function renderReplyBar() {
     if (!replyTarget) {
@@ -3259,7 +3376,7 @@
 
     const msgId = `msg_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
     const msgType = imageList.length > 0 ? "image" : "text";
-    state.messagesByRoom[roomId].push({
+    const created = {
       id: msgId,
       roomId,
       type: msgType,
@@ -3270,17 +3387,42 @@
       image: imageList[0] || undefined,
       images: imageList.length > 0 ? imageList : undefined,
       replyTo: replyTarget ? { ...replyTarget } : null,
+      linkPreview: null,
       createdAt: formatNowTime(),
       likes: [],
       readBy: [],
       createdAtMs: Date.now(),
       senderColor: state.profile.avatarColor,
       senderAvatar: state.profile.avatarImage || ""
-    });
-    const created = state.messagesByRoom[roomId][state.messagesByRoom[roomId].length - 1];
+    };
+
+    const firstUrl = extractFirstUrl(trimmed);
+    if (firstUrl && linkPreviewCache.get(firstUrl)) {
+      created.linkPreview = linkPreviewCache.get(firstUrl);
+    }
+
+    state.messagesByRoom[roomId].push(created);
     clearReplyTarget();
     renderChatPane();
     scrollChatToBottom();
+
+    if (firstUrl && !created.linkPreview) {
+      try {
+        const fetched = await Promise.race([
+          BACKEND.fetchLinkPreview(firstUrl),
+          new Promise((resolve) => setTimeout(() => resolve(null), 2000))
+        ]);
+        if (fetched && fetched.title) {
+          linkPreviewCache.set(firstUrl, fetched);
+          created.linkPreview = fetched;
+          renderChatPane();
+          scrollChatToBottom();
+        }
+      } catch {
+        // ignore link preview errors
+      }
+    }
+
     try {
       const saved = await BACKEND.saveMessage(roomId, created);
       Object.assign(created, saved);
@@ -3429,15 +3571,8 @@
   }
 
   function getRoomMembers(room) {
-    if (Array.isArray(room.members) && room.members.length > 0) {
-      return room.members;
-    }
-    return [{
-      id: CURRENT_USER_ID,
-      name: state.profile.name,
-      color: state.profile.avatarColor,
-      image: state.profile.avatarImage
-    }];
+    if (Array.isArray(room.members) && room.members.length > 0) return room.members;
+    return [{ id: CURRENT_USER_ID, name: state.profile.name, color: state.profile.avatarColor, image: state.profile.avatarImage }];
   }
 
   function renderInviteDrawer() {
@@ -3632,16 +3767,12 @@
       clearTimeout(buttonEl._copyTimer);
     }
     if (buttonEl.dataset && buttonEl.dataset.iconBtn === "true") {
-      if (!buttonEl._origHtml) {
-        buttonEl._origHtml = buttonEl.innerHTML;
-      }
+      if (!buttonEl._origHtml) buttonEl._origHtml = buttonEl.innerHTML;
       buttonEl.classList.add("is-copied");
       buttonEl.innerHTML = `<svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg>`;
       buttonEl._copyTimer = setTimeout(() => {
         buttonEl.classList.remove("is-copied");
-        if (buttonEl._origHtml) {
-          buttonEl.innerHTML = buttonEl._origHtml;
-        }
+        if (buttonEl._origHtml) buttonEl.innerHTML = buttonEl._origHtml;
       }, 1200);
       return;
     }
@@ -3793,28 +3924,20 @@
     setAddRoomChooser(!isAddRoomChooserOpen);
   });
 
-  chooseCreateRoomBtn.addEventListener("click", () => {
-    openSidebarRoomPanel("create");
-  });
-
-  chooseJoinRoomBtn.addEventListener("click", () => {
-    openSidebarRoomPanel("join");
-  });
+  chooseCreateRoomBtn.addEventListener("click", () => openSidebarRoomPanel("create"));
+  chooseJoinRoomBtn.addEventListener("click", () => openSidebarRoomPanel("join"));
 
   roomNameInput.addEventListener("input", updateRoomNameStep);
-
   roomNameNextBtn.addEventListener("click", () => {
     if (!roomNameInput.value.trim()) return;
     roomNameInput.blur();
     setRoomWizardStep("options");
     syncMobileViewportForKeyboard();
   });
-
   roomStepBackBtn.addEventListener("click", () => {
     setRoomWizardStep("name");
     requestAnimationFrame(() => roomNameInput.focus({ preventScroll: true }));
   });
-
   roomNameInput.addEventListener("focus", () => {
     if (!isMobileLayoutActive()) return;
     setTimeout(() => {
@@ -3827,11 +3950,7 @@
     draftTalkId = generateTalkId();
     updateRoomPreview();
   });
-
-  copyRoomIdBtn.addEventListener("click", () => {
-    copyTextWithFeedback(draftTalkId, copyRoomIdBtn, "コピー");
-  });
-
+  copyRoomIdBtn.addEventListener("click", () => copyTextWithFeedback(draftTalkId, copyRoomIdBtn, "コピー"));
   roomBgFileInput.addEventListener("change", async (e) => {
     const file = e.target.files && e.target.files[0];
     roomBgFileInput.value = "";
@@ -3910,9 +4029,7 @@
     }
   });
 
-  // 投票 / ルーレット / 子チャット / 予約コメント インラインドロワー
   let draftPollOptions = ["", ""];
-
   function renderPollOptionsEditor() {
     pollOptionsList.innerHTML = "";
     draftPollOptions.forEach((val, idx) => {
@@ -3925,9 +4042,7 @@
       input.maxLength = 40;
       input.placeholder = `選択肢 ${idx + 1}`;
       input.value = val;
-      input.addEventListener("input", () => {
-        draftPollOptions[idx] = input.value;
-      });
+      input.addEventListener("input", () => { draftPollOptions[idx] = input.value; });
       row.appendChild(input);
 
       if (draftPollOptions.length > 2) {
@@ -3936,13 +4051,9 @@
         removeBtn.className = "poll-remove-opt-btn";
         removeBtn.setAttribute("aria-label", "選択肢を削除");
         removeBtn.innerHTML = "&times;";
-        removeBtn.addEventListener("click", () => {
-          draftPollOptions.splice(idx, 1);
-          renderPollOptionsEditor();
-        });
+        removeBtn.addEventListener("click", () => { draftPollOptions.splice(idx, 1); renderPollOptionsEditor(); });
         row.appendChild(removeBtn);
       }
-
       pollOptionsList.appendChild(row);
     });
     addPollOptionBtn.hidden = draftPollOptions.length >= 6;
@@ -4039,11 +4150,8 @@
           toggleBtn.className = "btn btn-secondary btn-sm";
           toggleBtn.textContent = item.enabled ? "停止" : "再開";
           toggleBtn.addEventListener("click", async () => {
-            try {
-              await BACKEND.toggleScheduledComment(item.id, !item.enabled, item);
-            } catch (error) {
-              alert(`予約状態を変更できませんでした: ${error.message}`);
-            }
+            try { await BACKEND.toggleScheduledComment(item.id, !item.enabled, item); }
+            catch (error) { alert(`予約状態を変更できませんでした: ${error.message}`); }
           });
           actions.appendChild(toggleBtn);
         }
@@ -4053,11 +4161,8 @@
         delBtn.className = "alarm-delete-btn";
         delBtn.textContent = "削除";
         delBtn.addEventListener("click", async () => {
-          try {
-            await BACKEND.deleteScheduledComment(item.id);
-          } catch (error) {
-            alert(`予約を削除できませんでした: ${error.message}`);
-          }
+          try { await BACKEND.deleteScheduledComment(item.id); }
+          catch (error) { alert(`予約を削除できませんでした: ${error.message}`); }
         });
         actions.appendChild(delBtn);
 
@@ -4117,7 +4222,6 @@
   }
 
   closePollDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
-
   addPollOptionBtn.addEventListener("click", () => {
     if (draftPollOptions.length >= 6) return;
     draftPollOptions.push("");
@@ -4130,21 +4234,9 @@
     e.preventDefault();
     const question = pollQuestionInput.value.trim();
     const options = draftPollOptions.map((o) => o.trim()).filter(Boolean);
-    if (!question) {
-      pollFormError.textContent = "質問を入力してください。";
-      pollFormError.hidden = false;
-      return;
-    }
-    if (options.length < 2) {
-      pollFormError.textContent = "選択肢を2つ以上入力してください。";
-      pollFormError.hidden = false;
-      return;
-    }
-    sendPollMessage({
-      question,
-      options,
-      allowMultiple: pollAllowMultipleInput.checked
-    });
+    if (!question) { pollFormError.textContent = "質問を入力してください。"; pollFormError.hidden = false; return; }
+    if (options.length < 2) { pollFormError.textContent = "選択肢を2つ以上入力してください。"; pollFormError.hidden = false; return; }
+    sendPollMessage({ question, options, allowMultiple: pollAllowMultipleInput.checked });
     setComposerDrawer(null);
   });
 
@@ -4172,28 +4264,20 @@
     setComposerDrawer(null);
   });
 
-  if (closeChildChatDrawerBtn) {
-    closeChildChatDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
-  }
+  if (closeChildChatDrawerBtn) closeChildChatDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
   if (childChatForm) {
     childChatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       if (childChatFormError) childChatFormError.hidden = true;
       const cleanName = (childChatNameInput?.value || "").trim().slice(0, 40);
       if (!cleanName) {
-        if (childChatFormError) {
-          childChatFormError.textContent = "子チャットの名前を入力してください。";
-          childChatFormError.hidden = false;
-        }
+        if (childChatFormError) { childChatFormError.textContent = "子チャットの名前を入力してください。"; childChatFormError.hidden = false; }
         return;
       }
       const parent = state.rooms.find((r) => r.id === (draftChildParentId || state.selectedRoomId));
       if (!parent) return;
 
-      if (childChatSubmitBtn) {
-        childChatSubmitBtn.disabled = true;
-        childChatSubmitBtn.textContent = "作成中…";
-      }
+      if (childChatSubmitBtn) { childChatSubmitBtn.disabled = true; childChatSubmitBtn.textContent = "作成中…"; }
       try {
         const child = await BACKEND.createChildRoom(parent.id, cleanName, draftChildBg);
         const card = {
@@ -4231,17 +4315,12 @@
           childChatFormError.hidden = false;
         }
       } finally {
-        if (childChatSubmitBtn) {
-          childChatSubmitBtn.disabled = false;
-          childChatSubmitBtn.textContent = "作成して開く";
-        }
+        if (childChatSubmitBtn) { childChatSubmitBtn.disabled = false; childChatSubmitBtn.textContent = "作成して開く"; }
       }
     });
   }
 
-  if (closeScheduleDrawerBtn) {
-    closeScheduleDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
-  }
+  if (closeScheduleDrawerBtn) closeScheduleDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
   if (scheduleTriggerTabs) {
     scheduleTriggerTabs.addEventListener("click", (e) => {
       const btn = e.target.closest(".schedule-tab-btn");
@@ -4253,8 +4332,7 @@
     scheduleForm.addEventListener("click", (e) => {
       const presetBtn = e.target.closest(".schedule-preset-btn");
       if (!presetBtn) return;
-      const group = presetBtn.closest(".schedule-presets");
-      const kind = group?.dataset.presetKind;
+      const kind = presetBtn.closest(".schedule-presets")?.dataset.presetKind;
       const val = presetBtn.dataset.value;
       if (kind === "daily" && scheduleDailyTimeInput) {
         scheduleDailyTimeInput.value = val;
@@ -4265,21 +4343,10 @@
       }
     });
   }
-  if (scheduleDailyTimeInput) {
-    scheduleDailyTimeInput.addEventListener("input", () => {
-      syncSchedulePresetActive("daily", scheduleDailyTimeInput.value);
-    });
-  }
-  if (scheduleIntervalHoursInput) {
-    scheduleIntervalHoursInput.addEventListener("input", () => {
-      syncSchedulePresetActive("interval", scheduleIntervalHoursInput.value);
-    });
-  }
+  if (scheduleDailyTimeInput) scheduleDailyTimeInput.addEventListener("input", () => syncSchedulePresetActive("daily", scheduleDailyTimeInput.value));
+  if (scheduleIntervalHoursInput) scheduleIntervalHoursInput.addEventListener("input", () => syncSchedulePresetActive("interval", scheduleIntervalHoursInput.value));
   if (toggleScheduleListBtn) {
-    toggleScheduleListBtn.addEventListener("click", () => {
-      isScheduleListOpen = !isScheduleListOpen;
-      renderScheduleList();
-    });
+    toggleScheduleListBtn.addEventListener("click", () => { isScheduleListOpen = !isScheduleListOpen; renderScheduleList(); });
   }
   if (scheduleForm) {
     scheduleForm.addEventListener("submit", async (e) => {
@@ -4287,21 +4354,14 @@
       if (scheduleFormError) scheduleFormError.hidden = true;
       const roomId = state.selectedRoomId;
       if (!roomId) {
-        if (scheduleFormError) {
-          scheduleFormError.textContent = "先にトークルームを開いてください。";
-          scheduleFormError.hidden = false;
-        }
+        if (scheduleFormError) { scheduleFormError.textContent = "先にトークルームを開いてください。"; scheduleFormError.hidden = false; }
         return;
       }
       const text = (scheduleTextInput?.value || "").trim();
       if (!text) {
-        if (scheduleFormError) {
-          scheduleFormError.textContent = "自動送信するコメントを入力してください。";
-          scheduleFormError.hidden = false;
-        }
+        if (scheduleFormError) { scheduleFormError.textContent = "自動送信するコメントを入力してください。"; scheduleFormError.hidden = false; }
         return;
       }
-
       const payload = {
         text,
         triggerType: scheduleTriggerMode,
@@ -4309,11 +4369,7 @@
         intervalHours: Number(scheduleIntervalHoursInput?.value || 1),
         onceAtMs: scheduleOnceDatetimeInput?.value ? Date.parse(scheduleOnceDatetimeInput.value) : NaN
       };
-
-      if (scheduleSubmitBtn) {
-        scheduleSubmitBtn.disabled = true;
-        scheduleSubmitBtn.textContent = "保存中…";
-      }
+      if (scheduleSubmitBtn) { scheduleSubmitBtn.disabled = true; scheduleSubmitBtn.textContent = "保存中…"; }
       try {
         await BACKEND.createScheduledComment(roomId, payload);
         if (scheduleTextInput) scheduleTextInput.value = "";
@@ -4325,15 +4381,11 @@
           scheduleFormError.hidden = false;
         }
       } finally {
-        if (scheduleSubmitBtn) {
-          scheduleSubmitBtn.disabled = false;
-          scheduleSubmitBtn.textContent = "予約を設定";
-        }
+        if (scheduleSubmitBtn) { scheduleSubmitBtn.disabled = false; scheduleSubmitBtn.textContent = "予約を設定"; }
       }
     });
   }
 
-  // ＋メニュー（画像・投票・ルーレット・予約コメント・子チャット）
   function closeComposerPlusMenu() {
     composerPlusMenu.classList.remove("is-open");
     composerPlusMenu.setAttribute("aria-hidden", "true");
@@ -4347,9 +4399,7 @@
   });
   menuImageBtn.addEventListener("click", () => { closeComposerPlusMenu(); chatImageInput.click(); });
   openPollModalBtn.addEventListener("click", () => { closeComposerPlusMenu(); setComposerDrawer("poll"); });
-  if (openScheduleDrawerBtn) {
-    openScheduleDrawerBtn.addEventListener("click", () => { closeComposerPlusMenu(); setComposerDrawer("schedule"); });
-  }
+  if (openScheduleDrawerBtn) openScheduleDrawerBtn.addEventListener("click", () => { closeComposerPlusMenu(); setComposerDrawer("schedule"); });
   openChildChatBtn.addEventListener("click", () => { closeComposerPlusMenu(); openChildChatDrawer(); });
   document.addEventListener("click", (event) => {
     if (!composerPlusMenu.contains(event.target) && !openComposerPlusBtn.contains(event.target)) closeComposerPlusMenu();
@@ -4369,12 +4419,36 @@
     }
   });
 
+  if (enablePushBtn) {
+    enablePushBtn.addEventListener("click", async () => {
+      enablePushBtn.disabled = true;
+      try {
+        const status = await BACKEND.getPushStatus();
+        if (status.subscribed) {
+          if (confirm("この端末のプッシュ通知をOFFにしますか？")) {
+            await BACKEND.disablePushNotifications();
+          }
+        } else {
+          await BACKEND.enablePushNotifications();
+        }
+      } catch (error) {
+        alert(error.message || "通知設定を変更できませんでした。");
+      } finally {
+        await refreshPushUi();
+      }
+    });
+  }
+
   if (clearRoomDataBtn) clearRoomDataBtn.addEventListener("click", async () => {
     const room = state.rooms.find((item) => item.id === state.selectedRoomId);
     if (!room || room.createdBy !== window.SoundwichAuth.uid) return;
     if (!confirm(`「${room.name}」のコメント・投票・ルーレットをすべて削除します。この操作は取り消せません。子チャット自体は削除しません。続行しますか？`)) return;
     try { await BACKEND.clearRoomMessages(room.id); alert("ルーム内のコメントを削除しました。"); }
     catch (error) { alert(`削除できませんでした: ${error.message}`); }
+  });
+
+  if (devDeleteRoomBtn) devDeleteRoomBtn.addEventListener("click", () => {
+    handleRoomDeleteOrLeave(state.selectedRoomId);
   });
 
   chatMessagesEl.addEventListener("click", (event) => {
@@ -4416,34 +4490,35 @@
   });
   copyUserProfileIdBtn.addEventListener("click", () => {
     const id = userProfileId.textContent.trim();
-    if (id && id !== "---" && id !== "取得できません") {
-      copyTextWithFeedback(id, copyUserProfileIdBtn, "コピー");
-    }
+    if (id && id !== "---" && id !== "取得できません") copyTextWithFeedback(id, copyUserProfileIdBtn, "コピー");
   });
 
-  openSettingsBtn.addEventListener("click", () => {
+  function handleSettingsDevTap(forceOpenOnUnlock = false) {
     settingsTapCount += 1;
-    setTopDrawer("settings");
-    if (settingsTapCount >= 5) renderDeveloperModePanel();
-  });
+    if (settingsTapCount >= 5) {
+      setTopDrawer("settings", true);
+      renderDeveloperModePanel();
+      return;
+    }
+    setTopDrawer("settings", forceOpenOnUnlock);
+  }
+
+  openSettingsBtn.addEventListener("click", () => handleSettingsDevTap(false));
+  if (settingsDrawerTitle) {
+    settingsDrawerTitle.addEventListener("click", () => handleSettingsDevTap(true));
+  }
   openProfileBtn.addEventListener("click", () => setTopDrawer("profile"));
   closeTopDrawerBtn1.addEventListener("click", () => setTopDrawer(null));
   closeTopDrawerBtn2.addEventListener("click", () => setTopDrawer(null));
   cancelProfileBtn.addEventListener("click", () => setTopDrawer(null));
   if (logoutBtn) {
     logoutBtn.addEventListener("click", async () => {
-      if (confirm("ログアウトしますか？")) {
-        await BACKEND.signOut();
-      }
+      if (confirm("ログアウトしますか？")) await BACKEND.signOut();
     });
   }
 
-  copySettingsUserIdBtn.addEventListener("click", () => {
-    copyTextWithFeedback(CURRENT_USER_ID, copySettingsUserIdBtn, "コピー");
-  });
-  copyProfileUserIdBtn.addEventListener("click", () => {
-    copyTextWithFeedback(CURRENT_USER_ID, copyProfileUserIdBtn, "コピー");
-  });
+  copySettingsUserIdBtn.addEventListener("click", () => copyTextWithFeedback(CURRENT_USER_ID, copySettingsUserIdBtn, "コピー"));
+  copyProfileUserIdBtn.addEventListener("click", () => copyTextWithFeedback(CURRENT_USER_ID, copyProfileUserIdBtn, "コピー"));
 
   closeSidebarRoomPanelBtn.addEventListener("click", closeSidebarRoomPanel);
   closeSidebarRoomPanelXBtn.addEventListener("click", closeSidebarRoomPanel);
@@ -4455,11 +4530,8 @@
   mobileHeaderBackBtn.addEventListener("click", returnToRoomList);
 
   chatDotsBtn.addEventListener("click", () => {
-    if (isMobileLayoutActive()) {
-      isMobileBarOpen = true;
-    } else {
-      isPcHeaderCollapsed = false;
-    }
+    if (isMobileLayoutActive()) isMobileBarOpen = true;
+    else isPcHeaderCollapsed = false;
     renderHeaderStateClasses();
   });
 
@@ -4475,17 +4547,18 @@
     renderHeaderStateClasses();
   });
 
-  mobileOpenSettingsBtn.addEventListener("click", () => {
-    settingsTapCount += 1;
-    setTopDrawer("settings");
-    if (settingsTapCount >= 5) renderDeveloperModePanel();
-  });
-  document.addEventListener("click", (event) => {
-    if (!openSettingsBtn.contains(event.target) && !mobileOpenSettingsBtn.contains(event.target)) settingsTapCount = 0;
-  });
+  mobileOpenSettingsBtn.addEventListener("click", () => handleSettingsDevTap(false));
 
   document.addEventListener("pointerdown", (e) => {
     const target = e.target;
+
+    if (
+      !openSettingsBtn.contains(target) &&
+      !mobileOpenSettingsBtn.contains(target) &&
+      !topInlineDrawer.contains(target)
+    ) {
+      settingsTapCount = 0;
+    }
 
     if (
       (openReactionPickerMsgId || openReactionDetailMsgId) &&
@@ -4494,11 +4567,7 @@
       closeAllReactionPopups();
     }
 
-    if (
-      isAddRoomChooserOpen &&
-      !addRoomChooser.contains(target) &&
-      !openAddRoomBtn.contains(target)
-    ) {
+    if (isAddRoomChooserOpen && !addRoomChooser.contains(target) && !openAddRoomBtn.contains(target)) {
       setAddRoomChooser(false);
     }
 
@@ -4532,10 +4601,7 @@
       setChatDrawer(null);
     }
 
-    if (
-      isAnnouncementExpanded &&
-      !chatAlarmSection.contains(target)
-    ) {
+    if (isAnnouncementExpanded && !chatAlarmSection.contains(target)) {
       isAnnouncementExpanded = false;
       renderAnnouncementSection();
     }
@@ -4555,11 +4621,7 @@
       setComposerDrawer(null);
     }
 
-    if (
-      mobileActionState &&
-      mobileMsgActionMenu &&
-      !mobileMsgActionMenu.contains(target)
-    ) {
+    if (mobileActionState && mobileMsgActionMenu && !mobileMsgActionMenu.contains(target)) {
       closeMobileActionMenu();
     }
 
@@ -4631,9 +4693,7 @@
   chatPane.addEventListener(
     "touchstart",
     (e) => {
-      if (e.touches && e.touches[0]) {
-        touchStartX = e.touches[0].clientX;
-      }
+      if (e.touches && e.touches[0]) touchStartX = e.touches[0].clientX;
     },
     { passive: true }
   );
@@ -4644,18 +4704,13 @@
       if (!state.isMobileChatOpen) return;
       if (e.changedTouches && e.changedTouches[0]) {
         const dx = e.changedTouches[0].clientX - touchStartX;
-        if (dx > 80) {
-          returnToRoomList();
-        }
+        if (dx > 80) returnToRoomList();
       }
     },
     { passive: true }
   );
 
-  chatRoomTrigger.addEventListener("click", () => {
-    chatHeader.classList.toggle("is-revealed");
-  });
-
+  chatRoomTrigger.addEventListener("click", () => chatHeader.classList.toggle("is-revealed"));
   chatRoomIdBtn.addEventListener("click", () => {
     const room = state.rooms.find((r) => r.id === state.selectedRoomId);
     if (!room) return;
@@ -4665,12 +4720,8 @@
 
   openInviteBtn.addEventListener("click", () => setChatDrawer("invite"));
   editCurrentRoomBtn.addEventListener("click", () => setChatDrawer("room-edit"));
-  if (headerRoomActionBtn) {
-    headerRoomActionBtn.addEventListener("click", () => handleRoomDeleteOrLeave(state.selectedRoomId));
-  }
-  if (leaveRoomBtn) {
-    leaveRoomBtn.addEventListener("click", () => handleRoomDeleteOrLeave(state.selectedRoomId));
-  }
+  if (headerRoomActionBtn) headerRoomActionBtn.addEventListener("click", () => handleRoomDeleteOrLeave(state.selectedRoomId));
+  if (leaveRoomBtn) leaveRoomBtn.addEventListener("click", () => handleRoomDeleteOrLeave(state.selectedRoomId));
   closeChatDrawerBtn1.addEventListener("click", () => setChatDrawer(null));
   closeChatDrawerBtn2.addEventListener("click", () => setChatDrawer(null));
 
@@ -4685,19 +4736,27 @@
     renderDeviceMode();
     renderHeaderStateClasses();
     syncMobileViewportForKeyboard();
+    syncScrollableContainers();
   });
 
   if (window.visualViewport) {
     window.visualViewport.addEventListener("resize", syncMobileViewportForKeyboard);
-    window.visualViewport.addEventListener("scroll", syncMobileViewportForKeyboard);
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.addEventListener("message", (event) => {
+      if (event.data?.type === "OPEN_ROOM" && event.data.roomId) {
+        if (state.rooms.some((r) => r.id === event.data.roomId)) {
+          selectRoom(event.data.roomId);
+        }
+      }
+    });
   }
 
   chatInput.addEventListener("focus", () => {
     if (!isMobileLayoutActive()) return;
     syncMobileViewportForKeyboard();
-    setTimeout(() => {
-      scrollChatToBottom();
-    }, 180);
+    setTimeout(() => scrollChatToBottom(), 180);
   });
 
   chatForm.addEventListener("submit", async (e) => {
@@ -4713,7 +4772,10 @@
       chatInput.disabled = true;
       try {
         const accepted = await requestGeminiForCurrentRoom(geminiPrompt, textVal);
-        if (accepted) chatInput.value = "";
+        if (accepted) {
+          chatInput.value = "";
+          resizeChatInput();
+        }
       } finally {
         chatInput.disabled = false;
         if (sendButton) sendButton.disabled = false;
@@ -4735,9 +4797,7 @@
       else updateMentionSuggestions();
     }
   });
-  chatInput.addEventListener("blur", () => {
-    setTimeout(hideMentionSuggestions, 120);
-  });
+  chatInput.addEventListener("blur", () => setTimeout(hideMentionSuggestions, 120));
 
   chatImageInput.addEventListener("change", async (e) => {
     const files = Array.from(e.target.files || []).filter((f) => f && f.type.startsWith("image/"));
@@ -4750,14 +4810,10 @@
     const selected = files.slice(0, remaining);
     const compressed = await Promise.all(selected.map((file) => compressImageFile(file)));
     compressed.forEach((dataUrl) => {
-      if (dataUrl && pendingDraftImages.length < MAX_CHAT_IMAGES) {
-        pendingDraftImages.push(dataUrl);
-      }
+      if (dataUrl && pendingDraftImages.length < MAX_CHAT_IMAGES) pendingDraftImages.push(dataUrl);
     });
     renderImageDraftBar();
-    if (!isMobileLayoutActive()) {
-      chatInput.focus();
-    }
+    if (!isMobileLayoutActive()) chatInput.focus();
   });
 
   // 初期描画
