@@ -44,6 +44,8 @@ body {
   font-size: 14px;
   line-height: 1.5;
   -webkit-font-smoothing: antialiased;
+  -webkit-text-size-adjust: 100%;
+  overscroll-behavior: none;
 }
 
 button,
@@ -55,6 +57,14 @@ textarea {
 
 button {
   cursor: pointer;
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
 }
 
 [hidden] {
@@ -83,7 +93,7 @@ button {
   overflow: hidden;
 }
 
-/* 外枠ステージ：PC / スマホ表示の切り替えコンテナ */
+/* 外枠ステージ */
 .viewport-stage {
   height: 100%;
   width: 100%;
@@ -101,21 +111,6 @@ button {
   flex-direction: column;
   overflow: hidden;
   position: relative;
-}
-
-.viewport-stage[data-device="mobile"] {
-  padding: 16px;
-  align-items: center;
-  background: #e2e8f0;
-}
-
-.viewport-stage[data-device="mobile"] .app-frame {
-  width: 390px;
-  max-width: 100%;
-  height: min(780px, calc(100vh - 32px));
-  border: 1px solid var(--border-strong);
-  border-radius: 20px;
-  box-shadow: 0 8px 28px rgba(15, 23, 42, 0.08);
 }
 
 /* ヘッダー */
@@ -197,33 +192,7 @@ button {
 }
 
 .device-switch {
-  display: inline-flex;
-  border-radius: var(--radius-sm);
-  background: var(--bg-subtle);
-  padding: 2px;
-  gap: 2px;
-  width: fit-content;
-}
-
-.device-btn {
-  border: none;
-  background: transparent;
-  color: var(--text-muted);
-  font-size: 11px;
-  font-weight: 600;
-  padding: 3px 8px;
-  border-radius: 4px;
-  line-height: 1.4;
-  white-space: nowrap;
-}
-
-.device-btn:hover {
-  color: var(--text-main);
-}
-
-.device-btn.is-active {
-  background: var(--bg-surface);
-  color: var(--text-main);
+  display: none !important;
 }
 
 /* サンドウィッチロゴ */
@@ -274,7 +243,7 @@ button {
   line-height: 1;
 }
 
-/* シームレス展開：トップドロワー（設定・プロフィール） */
+/* トップドロワー（設定・プロフィール） */
 .top-inline-drawer {
   background: var(--bg-surface);
   flex-shrink: 0;
@@ -288,6 +257,7 @@ button {
 .top-inline-drawer .accordion-inner {
   max-height: 60vh;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .inline-drawer-inner {
@@ -316,6 +286,7 @@ button {
   font-size: 13px;
   font-weight: 700;
   color: var(--text-main);
+  user-select: none;
 }
 
 .arrow-back-btn {
@@ -374,7 +345,6 @@ button {
   gap: 12px;
 }
 
-/* 4色パレット選択UI（文字なし） */
 .palette-list {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
@@ -448,7 +418,7 @@ button {
   gap: 8px;
 }
 
-/* メイン領域：PCでは2カラム */
+/* メイン領域 */
 .app-main {
   flex: 1;
   min-height: 0;
@@ -475,17 +445,22 @@ button {
   flex-direction: column;
 }
 
-.room-sidebar.is-panel-open .room-list-view {
-  opacity: 1;
-}
-
 .room-list {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 12px 12px 76px;
   display: flex;
   flex-direction: column;
   gap: 10px;
+}
+
+.room-list.is-non-scrollable,
+.chat-messages.is-non-scrollable {
+  overflow-y: hidden;
+  overscroll-behavior: none;
+  touch-action: pan-x;
 }
 
 .room-peek-dismiss {
@@ -508,6 +483,7 @@ button {
   bottom: 78px;
   z-index: 8;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
   padding: 14px;
   display: flex;
   flex-direction: column;
@@ -637,6 +613,13 @@ button {
   pointer-events: none;
 }
 
+/* 子チャットカードは通常より明るく */
+.room-card.is-child-card .room-card-overlay {
+  background: linear-gradient(180deg,
+      rgba(255, 255, 255, 0.28) 0%,
+      rgba(255, 255, 255, 0.08) 100%);
+}
+
 .room-card-content {
   position: relative;
   z-index: 1;
@@ -658,7 +641,7 @@ button {
   font-size: 16px;
   font-weight: 700;
   line-height: 1.3;
-  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.25);
+  text-shadow: 0 1px 2px rgba(15, 23, 42, 0.28);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -740,7 +723,7 @@ button {
   gap: 4px;
 }
 
-/* ルーム追加 (+) ボタン＆Liquid Glass選択 */
+/* ルーム追加 (+) ボタン */
 .sidebar-footer {
   position: absolute;
   bottom: 0;
@@ -875,6 +858,38 @@ button {
   min-height: 0;
   background: var(--bg-page);
   position: relative;
+  overflow: hidden;
+}
+
+/* 子チャットを開いたときは選んだ背景色を通常チャットより明るく反映する */
+.chat-pane.is-child-room-pane::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: var(--child-pane-bg, var(--bg-page));
+  background-size: cover;
+  background-position: center;
+  opacity: 0.22;
+  filter: brightness(1.38) saturate(1.1);
+  pointer-events: none;
+}
+
+.chat-pane.is-child-room-pane .chat-messages {
+  background: rgba(255, 255, 255, 0.56);
+  position: relative;
+  z-index: 1;
+}
+
+.chat-pane.is-child-room-pane .chat-header-shell,
+.chat-pane.is-child-room-pane .chat-inline-drawer,
+.chat-pane.is-child-room-pane .chat-alarm-section,
+.chat-pane.is-child-room-pane .composer-drawer-wrap,
+.chat-pane.is-child-room-pane .reply-bar,
+.chat-pane.is-child-room-pane .image-draft-bar,
+.chat-pane.is-child-room-pane .chat-composer {
+  position: relative;
+  z-index: 2;
 }
 
 .mobile-float-btn {
@@ -1086,20 +1101,6 @@ button {
   gap: 6px;
 }
 
-.invite-chip {
-  border: none;
-  background: var(--bg-subtle);
-  color: var(--text-muted);
-  border-radius: 4px;
-  padding: 3px 8px;
-  font-size: 11px;
-}
-
-.invite-chip:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
-}
-
 .member-inline-list {
   display: flex;
   flex-wrap: wrap;
@@ -1132,7 +1133,7 @@ button {
   min-width: 0;
 }
 
-/* アラーム・アナウンス表示セクション */
+/* アナウンス表示セクション */
 .chat-alarm-section {
   background: var(--bg-surface);
   border-bottom: 1px solid var(--border);
@@ -1225,10 +1226,6 @@ button {
   border-bottom: none;
 }
 
-.alarm-item.is-past {
-  opacity: 0.55;
-}
-
 .alarm-item-body {
   flex: 1;
   min-width: 0;
@@ -1272,6 +1269,8 @@ button {
 .chat-messages {
   flex: 1;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
+  -webkit-overflow-scrolling: touch;
   padding: 18px 16px;
   display: flex;
   flex-direction: column;
@@ -1337,7 +1336,6 @@ button {
   margin: 0 4px 4px;
 }
 
-/* コメント直下のアクション行 */
 .comment-meta-row {
   display: flex;
   align-items: center;
@@ -1355,8 +1353,8 @@ button {
   border: none;
   background: transparent;
   color: var(--text-soft);
-  width: 22px;
-  height: 22px;
+  width: 24px;
+  height: 24px;
   border-radius: 50%;
   display: inline-flex;
   align-items: center;
@@ -1449,6 +1447,69 @@ button {
   opacity: 0.8;
 }
 
+/* URLリンクプレビューカード */
+.link-preview-card {
+  display: flex;
+  flex-direction: column;
+  margin-top: 8px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.92);
+  color: var(--text-main);
+  text-decoration: none;
+  max-width: 290px;
+  transition: border-color 0.14s ease, transform 0.14s ease;
+  white-space: normal;
+}
+
+.link-preview-card:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.link-preview-thumb {
+  width: 100%;
+  max-height: 142px;
+  object-fit: cover;
+  display: block;
+  background: var(--bg-subtle);
+}
+
+.link-preview-body {
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.link-preview-site {
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-muted);
+  text-transform: lowercase;
+}
+
+.link-preview-title {
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1.35;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+.link-preview-desc {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
 .bubble-image-only {
   padding: 4px;
   background: transparent !important;
@@ -1505,12 +1566,9 @@ button {
   border-radius: 8px;
 }
 
-.chat-image-grid[data-count="2"] {
-  grid-template-columns: repeat(2, 1fr);
-  width: 240px;
-}
-
-.chat-image-grid[data-count="3"] {
+.chat-image-grid[data-count="2"],
+.chat-image-grid[data-count="3"],
+.chat-image-grid[data-count="4"] {
   grid-template-columns: repeat(2, 1fr);
   width: 240px;
 }
@@ -1518,11 +1576,6 @@ button {
 .chat-image-grid[data-count="3"] .chat-image:first-child {
   grid-column: span 2;
   height: 128px;
-}
-
-.chat-image-grid[data-count="4"] {
-  grid-template-columns: repeat(2, 1fr);
-  width: 240px;
 }
 
 .chat-image-grid[data-count="5"] {
@@ -1821,7 +1874,7 @@ button {
   margin-left: 4px;
 }
 
-/* スマホ長押しアクションメニュー（Liquid Glass） */
+/* スマホ長押しアクションメニュー */
 .message-row.is-longpress-target .bubble {
   filter: brightness(0.96);
   box-shadow: 0 0 0 2px var(--accent-soft-strong);
@@ -1893,11 +1946,6 @@ button {
   background: rgb(43 125 233 / 0.14);
 }
 
-.viewport-stage[data-device="mobile"] .bubble {
-  -webkit-touch-callout: none;
-  user-select: none;
-}
-
 /* インライン作成バー共通 */
 .composer-drawer-wrap {
   background: var(--bg-surface);
@@ -1911,6 +1959,7 @@ button {
 .composer-drawer-wrap .accordion-inner {
   max-height: 62vh;
   overflow-y: auto;
+  overscroll-behavior-y: contain;
 }
 
 .poll-inline-drawer,
@@ -1936,7 +1985,6 @@ button {
   gap: 14px;
 }
 
-/* 返信中プレビューバー */
 .reply-bar {
   border-top: 1px solid var(--border);
   background: var(--bg-subtle);
@@ -1989,7 +2037,6 @@ button {
   color: var(--text-main);
 }
 
-/* 画像複数選択ドラフトバー */
 .image-draft-bar {
   border-top: 1px solid var(--border);
   background: var(--bg-subtle);
@@ -2052,7 +2099,6 @@ button {
   flex-shrink: 0;
 }
 
-/* 下部メッセージ入力欄 */
 .chat-composer {
   border-top: 1px solid var(--border);
   padding: 10px 12px;
@@ -2164,7 +2210,6 @@ button {
   background: var(--accent-hover);
 }
 
-/* フォーム共通 */
 .field {
   display: flex;
   flex-direction: column;
@@ -2596,13 +2641,8 @@ button {
   z-index: 2;
 }
 
-.image-viewer-nav.is-prev {
-  left: 8px;
-}
-
-.image-viewer-nav.is-next {
-  right: 8px;
-}
+.image-viewer-nav.is-prev { left: 8px; }
+.image-viewer-nav.is-next { right: 8px; }
 
 .image-viewer-counter {
   position: absolute;
@@ -2618,15 +2658,26 @@ button {
 }
 
 /* =========================================================
-   スマホ版レイアウト
+   スマホ版レイアウト（iPhone PWA スクロール震え＆バグ完全対策）
    ========================================================= */
 @media (max-width: 768px) {
+  html,
+  body {
+    position: fixed;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: hidden;
+    overscroll-behavior: none;
+  }
+
   .viewport-stage[data-device="auto"] {
     position: fixed;
     left: 0;
     right: 0;
     top: var(--app-vv-offset-top, 0px);
-    height: var(--app-vv-height, 100dvh);
+    height: var(--app-vv-height, 100%);
+    overflow: hidden;
   }
 
   .viewport-stage[data-device="auto"] .app-main {
@@ -2738,7 +2789,7 @@ button {
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-header-shell {
     position: absolute;
-    top: 8px;
+    top: calc(8px + env(safe-area-inset-top, 0px));
     left: 10px;
     right: 10px;
     z-index: 26;
@@ -2760,27 +2811,13 @@ button {
     gap: 4px;
     border: none;
     border-radius: 40px;
-    background: rgb(255 255 255 / 0.28);
-    -webkit-backdrop-filter: blur(6px) saturate(160%);
-    backdrop-filter: blur(6px) saturate(160%);
+    background: rgb(255 255 255 / 0.72);
+    -webkit-backdrop-filter: blur(12px) saturate(160%);
+    backdrop-filter: blur(12px) saturate(160%);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.72),
-      inset 0 -1px 0 rgb(255 255 255 / 0.2),
-      inset 0 0 0 1px rgb(255 255 255 / 0.36),
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
+      inset 0 -1px 0 rgb(255 255 255 / 0.25),
       0 10px 30px rgb(15 23 42 / 0.14);
-  }
-
-  .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-header::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.42), transparent 55%);
-  }
-
-  .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-header.is-refracting-header {
-    backdrop-filter: url(#lg-refract-header) blur(3px) saturate(160%);
   }
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-header-back-btn,
@@ -2804,34 +2841,23 @@ button {
   }
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .icon-btn {
-    width: 28px;
-    height: 28px;
+    width: 30px;
+    height: 30px;
   }
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .mobile-float-btn {
     display: inline-flex;
     position: absolute;
-    top: 8px;
+    top: calc(8px + env(safe-area-inset-top, 0px));
     z-index: 20;
     border: none;
     border-radius: 40px;
-    background: rgb(255 255 255 / 0.28);
-    -webkit-backdrop-filter: blur(6px) saturate(160%);
-    backdrop-filter: blur(6px) saturate(160%);
+    background: rgb(255 255 255 / 0.76);
+    -webkit-backdrop-filter: blur(10px) saturate(160%);
+    backdrop-filter: blur(10px) saturate(160%);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.72),
-      inset 0 -1px 0 rgb(255 255 255 / 0.2),
-      inset 0 0 0 1px rgb(255 255 255 / 0.36),
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
       0 8px 22px rgb(15 23 42 / 0.14);
-  }
-
-  .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .mobile-float-btn::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.42), transparent 55%);
   }
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .mobile-float-back {
@@ -2849,39 +2875,24 @@ button {
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-alarm-section {
     position: absolute;
-    top: 8px;
+    top: calc(8px + env(safe-area-inset-top, 0px));
     left: 50px;
     right: 50px;
     z-index: 19;
     border-bottom: none;
     border-radius: 22px;
     overflow: hidden;
-    background: rgb(255 255 255 / 0.26);
-    -webkit-backdrop-filter: blur(6px) saturate(160%);
-    backdrop-filter: blur(6px) saturate(160%);
+    background: rgb(255 255 255 / 0.76);
+    -webkit-backdrop-filter: blur(10px) saturate(160%);
+    backdrop-filter: blur(10px) saturate(160%);
     box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.72),
-      inset 0 -1px 0 rgb(255 255 255 / 0.2),
-      inset 0 0 0 1px rgb(255 255 255 / 0.36),
+      inset 0 1px 0 rgb(255 255 255 / 0.85),
       0 10px 30px rgb(15 23 42 / 0.14);
     transition: top 0.22s cubic-bezier(0.16, 1, 0.3, 1), left 0.22s ease, right 0.22s ease;
   }
 
-  .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-alarm-section::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(120% 70% at 25% 0%, rgb(255 255 255 / 0.42), transparent 55%);
-  }
-
-  .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-alarm-section.is-refracting-announcement {
-    backdrop-filter: url(#lg-refract-announcement) blur(3px) saturate(160%);
-  }
-
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat.is-mobile-bar-open .chat-alarm-section {
-    top: 58px;
+    top: calc(58px + env(safe-area-inset-top, 0px));
     left: 10px;
     right: 10px;
   }
@@ -2893,23 +2904,19 @@ button {
     min-height: 32px;
   }
 
-  .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-alarm-bar:hover {
-    background: rgb(255 255 255 / 0.16);
-  }
-
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-alarm-expanded {
     position: relative;
     z-index: 1;
-    background: rgb(255 255 255 / 0.38);
+    background: rgb(255 255 255 / 0.65);
   }
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-messages {
-    padding-top: 54px;
+    padding-top: calc(56px + env(safe-area-inset-top, 0px));
   }
 
   .viewport-stage[data-device="auto"] .app-frame.is-mobile-chat .chat-inline-drawer {
     position: absolute;
-    top: 58px;
+    top: calc(58px + env(safe-area-inset-top, 0px));
     left: 10px;
     right: 10px;
     margin-top: 0;
@@ -2917,7 +2924,7 @@ button {
     border-radius: 22px;
     overflow: hidden;
     border: none;
-    background: linear-gradient(160deg, rgb(255 255 255 / 0.68) 0%, rgb(255 255 255 / 0.48) 100%);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.88) 0%, rgb(255 255 255 / 0.72) 100%);
     -webkit-backdrop-filter: blur(14px) saturate(170%);
     backdrop-filter: blur(14px) saturate(170%);
   }
@@ -2926,21 +2933,19 @@ button {
     border-bottom: none;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 0 -1px 0 rgb(255 255 255 / 0.25),
-      inset 0 0 0 1px rgb(255 255 255 / 0.42),
       0 16px 38px rgb(15 23 42 / 0.18);
   }
 
   .viewport-stage[data-device="auto"] .top-inline-drawer {
     position: absolute;
-    top: 58px;
+    top: calc(58px + env(safe-area-inset-top, 0px));
     left: 10px;
     right: 10px;
     z-index: 30;
     border-radius: 22px;
     overflow: hidden;
     border: none;
-    background: linear-gradient(160deg, rgb(255 255 255 / 0.7) 0%, rgb(255 255 255 / 0.5) 100%);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.9) 0%, rgb(255 255 255 / 0.78) 100%);
     -webkit-backdrop-filter: blur(14px) saturate(170%);
     backdrop-filter: blur(14px) saturate(170%);
   }
@@ -2949,14 +2954,12 @@ button {
     border-bottom: none;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 0 -1px 0 rgb(255 255 255 / 0.25),
-      inset 0 0 0 1px rgb(255 255 255 / 0.42),
       0 16px 38px rgb(15 23 42 / 0.18);
   }
 
   .viewport-stage[data-device="auto"] .composer-drawer-wrap {
     border-radius: 20px 20px 0 0;
-    background: linear-gradient(160deg, rgb(255 255 255 / 0.78) 0%, rgb(255 255 255 / 0.62) 100%);
+    background: linear-gradient(160deg, rgb(255 255 255 / 0.92) 0%, rgb(255 255 255 / 0.82) 100%);
     -webkit-backdrop-filter: blur(14px) saturate(170%);
     backdrop-filter: blur(14px) saturate(170%);
   }
@@ -2965,41 +2968,37 @@ button {
     border-top: none;
     box-shadow:
       inset 0 1px 0 rgb(255 255 255 / 0.85),
-      inset 0 0 0 1px rgb(255 255 255 / 0.42),
       0 -10px 28px rgb(15 23 42 / 0.12);
   }
 
   .viewport-stage[data-device="auto"] .reply-bar,
   .viewport-stage[data-device="auto"] .image-draft-bar,
   .viewport-stage[data-device="auto"] .chat-composer {
-    background: rgb(255 255 255 / 0.58);
+    background: rgb(255 255 255 / 0.86);
     -webkit-backdrop-filter: blur(12px) saturate(165%);
     backdrop-filter: blur(12px) saturate(165%);
     border-top-color: rgb(255 255 255 / 0.5);
-    box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.75);
   }
 
   .viewport-stage[data-device="auto"] .chat-input,
   .viewport-stage[data-device="auto"] .top-inline-drawer .field-input,
   .viewport-stage[data-device="auto"] .chat-inline-drawer .field-input,
   .viewport-stage[data-device="auto"] .composer-drawer-wrap .field-input {
-    background: rgb(255 255 255 / 0.72);
+    background: rgb(255 255 255 / 0.85);
     border-color: rgb(15 23 42 / 0.14);
   }
 
   .viewport-stage[data-device="auto"] .app-header {
     position: relative;
     z-index: 22;
-    padding: 0 10px;
+    padding: env(safe-area-inset-top, 0px) 10px 0;
+    height: calc(var(--header-height) + env(safe-area-inset-top, 0px));
     gap: 6px;
     border-bottom: none;
-    background: linear-gradient(180deg, rgb(255 255 255 / 0.62) 0%, rgb(255 255 255 / 0.42) 100%);
+    background: linear-gradient(180deg, rgb(255 255 255 / 0.88) 0%, rgb(255 255 255 / 0.72) 100%);
     -webkit-backdrop-filter: blur(12px) saturate(165%);
     backdrop-filter: blur(12px) saturate(165%);
-    box-shadow:
-      inset 0 1px 0 rgb(255 255 255 / 0.8),
-      inset 0 -1px 0 rgb(255 255 255 / 0.25),
-      0 4px 16px rgb(15 23 42 / 0.08);
+    box-shadow: 0 4px 16px rgb(15 23 42 / 0.08);
   }
 
   .viewport-stage[data-device="auto"] .profile-name {
@@ -3086,7 +3085,6 @@ button {
     user-select: none;
   }
 
-  /* スマホ用ルーム作成ウィザード */
   .viewport-stage[data-device="auto"] .sidebar-inline-panel.is-room-panel-compact {
     top: 8px;
     left: 8px;
@@ -3231,7 +3229,7 @@ button {
 }
 
 /* =========================================================
-   ロード画面（Overlapping Sandwich Triangles Loader）
+   ロード画面
    ========================================================= */
 .app-loader {
   --loader-bg: #f8f7f4;
@@ -3321,6 +3319,7 @@ button {
   font-size: 12px;
   line-height: 1.7;
 }
+
 .chat-empty-state {
   max-width: 420px;
   margin: auto;
@@ -3329,7 +3328,6 @@ button {
   text-align: center;
   line-height: 1.8;
 }
-.device-switch { display: none !important; }
 
 /* Message formatting and mentions */
 .message-bold { font-weight: 800; }
@@ -3376,6 +3374,7 @@ button {
 }
 @media (prefers-reduced-motion: reduce) {
   .gemini-icon__star { animation: none; }
+  *, *::before, *::after { transition-duration: 0.01ms !important; animation-duration: 0.01ms !important; }
 }
 .mention-suggestion-avatar-gemini { background: #ffffff; border: 1px solid #e2dbea; box-sizing: border-box; overflow: hidden; }
 .message-row.is-assistant .bubble { background: #f3f0f7; border: 1px solid #e2dbea; color: #211b2c; }
@@ -3460,7 +3459,7 @@ button {
   padding: 6px;
   border: none;
   border-radius: 20px;
-  background: linear-gradient(160deg, rgb(255 255 255 / 0.82) 0%, rgb(255 255 255 / 0.64) 100%);
+  background: linear-gradient(160deg, rgb(255 255 255 / 0.88) 0%, rgb(255 255 255 / 0.72) 100%);
   -webkit-backdrop-filter: blur(22px) saturate(180%);
   backdrop-filter: blur(22px) saturate(180%);
   box-shadow:
@@ -3505,7 +3504,7 @@ button {
 }
 
 .composer-menu-item:hover {
-  background: rgb(255 255 255 / 0.72);
+  background: rgb(255 255 255 / 0.76);
 }
 
 .composer-menu-item:active {
@@ -3936,7 +3935,7 @@ button {
 }
 
 /* =========================================================
-   子チャット作成ドロワー ＆ スタックカードUI
+   子チャット作成ドロワー ＆ スタックカード ＆ チャット内明るい背景反映
    ========================================================= */
 .child-parent-badge {
   display: inline-flex;
@@ -3956,29 +3955,54 @@ button {
 }
 
 .child-chat-card {
+  position: relative;
+  overflow: hidden;
   display: flex;
   align-items: center;
   gap: 11px;
   width: min(310px, 72vw);
   padding: 13px 14px;
-  border: 1px solid var(--border);
+  border: 1px solid rgba(255, 255, 255, 0.72);
   border-radius: 14px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.96), var(--bg-subtle));
+  background: #ffffff;
   text-align: left;
-  color: var(--text-main);
+  color: #0f172a;
   cursor: pointer;
+  box-shadow: 0 4px 14px rgba(15, 23, 42, 0.08);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.child-chat-card:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 18px rgba(15, 23, 42, 0.12);
+}
+
+.child-chat-card-bg {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.24;
+  filter: brightness(1.35) saturate(1.15);
+  pointer-events: none;
+}
+
+.child-chat-card-icon,
+.child-chat-card-copy,
+.child-chat-card-arrow {
+  position: relative;
+  z-index: 1;
 }
 
 .child-chat-card-icon {
   display: grid;
   place-items: center;
-  width: 34px;
-  height: 34px;
+  width: 36px;
+  height: 36px;
   flex: 0 0 auto;
   border-radius: 11px;
-  background: var(--accent-soft);
+  background: rgba(255, 255, 255, 0.9);
   color: var(--accent);
-  font-size: 22px;
+  box-shadow: 0 2px 6px rgba(15, 23, 42, 0.08);
 }
 
 .child-chat-card-copy {
@@ -3986,14 +4010,14 @@ button {
   flex: 1;
   min-width: 0;
   flex-direction: column;
-  gap: 3px;
+  gap: 2px;
 }
 
 .child-chat-card-copy strong {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
-  font-size: 13px;
+  font-size: 13.5px;
 }
 
 .child-chat-card-copy small {
@@ -4003,7 +4027,7 @@ button {
 
 .child-chat-card-arrow {
   font-size: 22px;
-  color: var(--text-soft);
+  color: var(--text-muted);
 }
 
 .room-group {
@@ -4044,14 +4068,14 @@ button {
   z-index: 2;
   transform: translateY(6px) scale(0.96);
   opacity: 0.9;
-  filter: brightness(0.86);
+  filter: brightness(0.95);
 }
 
 .room-stack-back.is-layer-2 {
   z-index: 1;
   transform: translateY(12px) scale(0.92);
-  opacity: 0.74;
-  filter: brightness(0.74);
+  opacity: 0.78;
+  filter: brightness(0.88);
 }
 
 .room-card-stack:hover .room-stack-back.is-layer-1 {
@@ -4156,7 +4180,7 @@ button {
 }
 
 /* =========================================================
-   予約コメントUI（スクリーンショット準拠）
+   予約コメントUI
    ========================================================= */
 .schedule-textarea {
   resize: vertical;
@@ -4321,24 +4345,29 @@ button {
   flex-shrink: 0;
 }
 
-/* 最新コメントへ戻るボタン・長押しマーク・開発者モード */
+/* 最新コメントへ戻るボタン */
 .chat-scroll-bottom {
   position: absolute;
   z-index: 12;
   right: 22px;
-  bottom: 88px;
+  bottom: 84px;
   display: grid;
   place-items: center;
-  width: 38px;
-  height: 38px;
+  width: 40px;
+  height: 40px;
   border: 1px solid var(--border);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.9);
+  background: rgba(255, 255, 255, 0.94);
   color: var(--text-main);
-  font-size: 21px;
-  box-shadow: 0 5px 18px rgba(15, 23, 42, 0.14);
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.16);
   backdrop-filter: blur(12px);
   cursor: pointer;
+  transition: transform 0.15s ease, background-color 0.15s ease;
+}
+
+.chat-scroll-bottom:hover {
+  transform: translateY(-2px);
+  background: #ffffff;
 }
 
 .chat-scroll-bottom[hidden] {
@@ -4357,9 +4386,9 @@ button {
 @media (max-width: 768px) {
   .chat-scroll-bottom {
     right: 14px;
-    bottom: 82px;
-    width: 36px;
-    height: 36px;
+    bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+    width: 40px;
+    height: 40px;
   }
   .reaction-picker {
     max-width: min(250px, 78vw);
@@ -4367,6 +4396,7 @@ button {
   }
 }
 
+/* 開発者モード */
 .developer-mode-panel {
   margin-top: 18px;
   padding: 14px;
@@ -4392,6 +4422,13 @@ button {
 .developer-mode-heading span {
   color: var(--text-muted);
   font-size: 10px;
+}
+
+.developer-actions-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 8px;
 }
 
 .developer-member-list {
