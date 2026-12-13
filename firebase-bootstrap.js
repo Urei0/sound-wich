@@ -1,9 +1,11 @@
 import { initializeApp } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-app.js";
 import {
   getAuth,
+  getRedirectResult,
   GoogleAuthProvider,
   onAuthStateChanged,
   signInWithPopup,
+  signInWithRedirect,
   signOut
 } from "https://www.gstatic.com/firebasejs/13.4.0/firebase-auth.js";
 import {
@@ -70,9 +72,55 @@ document.head.appendChild(style);
 
 const statusEl = gate.querySelector("#soundwichAuthStatus");
 const loginButton = gate.querySelector("#soundwichGoogleSignIn");
+const AUTH_REDIRECT_PENDING_KEY = "soundwich_auth_redirect_pending";
 let appScriptLoaded = false;
 let currentAuthUser = null;
 let backend = null;
+
+function isInAppBrowser() {
+  const ua = navigator.userAgent || "";
+  return /Instagram|FBAN|FBAV|Twitter|X\/|Line\/|TikTok|BytedanceWebview|Musical_ly|Snapchat|MicroMessenger|WeChat|YJApp|;\s*wv\)/i.test(ua);
+}
+
+function isPopupUnsupportedError(error) {
+  const code = String(error?.code || "");
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+    return false;
+  }
+  return (
+    code === "auth/popup-blocked" ||
+    code === "auth/operation-not-supported-in-this-environment"
+  );
+}
+
+function formatAuthErrorMessage(error) {
+  const code = String(error?.code || "");
+  const message = String(error?.message || error || "");
+  if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+    return "ログインがキャンセルされました。もう一度お試しください。";
+  }
+  if (code === "auth/unauthorized-domain") {
+    return "このドメインはFirebase Authenticationの「承認済みドメイン」に登録されていません。";
+  }
+  if (
+    isInAppBrowser() ||
+    code === "auth/missing-initial-state" ||
+    /disallowed_useragent|missing-initial-state/i.test(message)
+  ) {
+    return `ログインできませんでした（${code || message}）。XやInstagram等のアプリ内ブラウザではGoogle側の制限によりログインできない場合があるため、メニューから「Safari / Chromeで開く」をお試しください。`;
+  }
+  return `ログインできませんでした: ${message}`;
+}
+
+async function startRedirectSignIn(auth, provider) {
+  try {
+    sessionStorage.setItem(AUTH_REDIRECT_PENDING_KEY, "1");
+  } catch {
+    // ignore storage errors
+  }
+  setStatus("ログイン画面へ移動しています…", false);
+  await signInWithRedirect(auth, provider);
+}
 
 function setStatus(message, isError = true) {
   statusEl.textContent = message || "";
@@ -180,7 +228,7 @@ function makeBackend(db, auth, user, profile) {
       throw new Error("SVG画像はアップロードできません。PNG/JPG/WebPを選択してください。");
     }
     if (!cloudinaryConfig.cloudName || String(cloudinaryConfig.cloudName).startsWith("YOUR_") ||
-        !cloudinaryConfig.uploadPreset || String(cloudinaryConfig.uploadPreset).startsWith("YOUR_")) {
+      !cloudinaryConfig.uploadPreset || String(cloudinaryConfig.uploadPreset).startsWith("YOUR_")) {
       throw new Error("画像保存設定が未完了です。firebase-config.js にCloudinaryのCloud nameとUnsigned presetを設定してください。");
     }
     if (dataUrl.length > 5_600_000) {
@@ -495,8 +543,8 @@ function makeBackend(db, auth, user, profile) {
     const sub = await reg.pushManager.getSubscription();
     if (sub) {
       const subId = await makePushSubId(sub.endpoint);
-      await sub.unsubscribe().catch(() => {});
-      await deleteDoc(doc(db, "users", uid, "pushSubscriptions", subId)).catch(() => {});
+      await sub.unsubscribe().catch(() => { });
+      await deleteDoc(doc(db, "users", uid, "pushSubscriptions", subId)).catch(() => { });
     }
   }
 
@@ -650,7 +698,7 @@ function makeBackend(db, auth, user, profile) {
     await deleteDocsInChunks(memberRefs);
 
     if (roomData.talkId && roomData.createdBy === uid) {
-      await deleteDoc(doc(db, "roomTalkIds", roomData.talkId)).catch(() => {});
+      await deleteDoc(doc(db, "roomTalkIds", roomData.talkId)).catch(() => { });
     }
     await deleteDoc(roomRef(targetId));
   }
@@ -923,7 +971,7 @@ function makeBackend(db, auth, user, profile) {
     await deleteDoc(doc(db, "scheduledComments", scheduleId));
   }
 
-  async function askGemini(roomId, prompt, history, onStatus = () => {}) {
+  async function askGemini(roomId, prompt, history, onStatus = () => { }) {
     const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
     if (!workerUrl) {
       throw new Error("Gemini Worker URLが未設定です。firebase-config.jsにCloudflare WorkerのURLを設定してください。");
@@ -984,7 +1032,7 @@ function makeBackend(db, auth, user, profile) {
         }
         if (buffer.trim()) {
           let tailEvt = null;
-          try { tailEvt = JSON.parse(buffer.trim()); } catch {}
+          try { tailEvt = JSON.parse(buffer.trim()); } catch { }
           if (tailEvt?.type === "error") throw new Error(tailEvt.error || "接続失敗");
           if (tailEvt?.type === "done" && tailEvt.result) payload = tailEvt.result;
         }
@@ -1268,14 +1316,44 @@ loginButton.addEventListener("click", async () => {
   if (!window.__soundwichAuth) return;
   loginButton.disabled = true;
   window.SoundwichLoader?.show();
+  const provider = new GoogleAuthProvider();
+
+  if (isInAppBrowser()) {
+    try {
+      await startRedirectSignIn(window.__soundwichAuth, provider);
+    } catch (error) {
+      try { sessionStorage.removeItem(AUTH_REDIRECT_PENDING_KEY); } catch {}
+      console.error(error);
+      window.SoundwichLoader?.hide();
+      gate.style.display = "grid";
+      setStatus(formatAuthErrorMessage(error));
+      loginButton.disabled = false;
+    }
+    return;
+  }
+
   setStatus("Googleログインを開いています…", false);
   try {
-    await signInWithPopup(window.__soundwichAuth, new GoogleAuthProvider());
+    await signInWithPopup(window.__soundwichAuth, provider);
   } catch (error) {
+    if (isPopupUnsupportedError(error)) {
+      try {
+        await startRedirectSignIn(window.__soundwichAuth, provider);
+        return;
+      } catch (redirectError) {
+        try { sessionStorage.removeItem(AUTH_REDIRECT_PENDING_KEY); } catch {}
+        console.error(redirectError);
+        window.SoundwichLoader?.hide();
+        gate.style.display = "grid";
+        setStatus(formatAuthErrorMessage(redirectError));
+        loginButton.disabled = false;
+        return;
+      }
+    }
     console.error(error);
     window.SoundwichLoader?.hide();
     gate.style.display = "grid";
-    setStatus(`ログインできませんでした: ${error.message}`);
+    setStatus(formatAuthErrorMessage(error));
     loginButton.disabled = false;
   }
 });
@@ -1291,15 +1369,55 @@ if (!configIsReady()) {
     const auth = getAuth(firebaseApp);
     const db = getFirestore(firebaseApp);
     window.__soundwichAuth = auth;
+
+    let checkingRedirect = false;
+    try {
+      checkingRedirect = sessionStorage.getItem(AUTH_REDIRECT_PENDING_KEY) === "1";
+    } catch {
+      checkingRedirect = false;
+    }
+    let redirectErrorMessage = "";
+
+    getRedirectResult(auth)
+      .then((result) => {
+        checkingRedirect = false;
+        try { sessionStorage.removeItem(AUTH_REDIRECT_PENDING_KEY); } catch {}
+        if (!auth.currentUser && !result?.user) {
+          window.SoundwichLoader?.hide();
+          gate.style.display = "grid";
+          loginButton.disabled = false;
+          setStatus(redirectErrorMessage || "ログインしてください。", Boolean(redirectErrorMessage));
+        }
+      })
+      .catch((error) => {
+        checkingRedirect = false;
+        try { sessionStorage.removeItem(AUTH_REDIRECT_PENDING_KEY); } catch {}
+        console.error("Redirect auth error:", error);
+        redirectErrorMessage = formatAuthErrorMessage(error);
+        if (!auth.currentUser) {
+          window.SoundwichLoader?.hide();
+          gate.style.display = "grid";
+          loginButton.disabled = false;
+          setStatus(redirectErrorMessage);
+        }
+      });
+
     onAuthStateChanged(auth, async (user) => {
       if (!user) {
+        if (checkingRedirect) {
+          setStatus("ログイン状態を確認しています…", false);
+          return;
+        }
         window.SoundwichLoader?.hide();
         gate.style.display = "grid";
         loginButton.disabled = false;
-        setStatus("ログインしてください。", false);
+        setStatus(redirectErrorMessage || "ログインしてください。", Boolean(redirectErrorMessage));
         currentAuthUser = null;
         return;
       }
+      checkingRedirect = false;
+      redirectErrorMessage = "";
+      try { sessionStorage.removeItem(AUTH_REDIRECT_PENDING_KEY); } catch {}
       if (currentAuthUser === user.uid && backend) return;
       currentAuthUser = user.uid;
       window.SoundwichLoader?.show();
