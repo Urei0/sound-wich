@@ -4649,8 +4649,8 @@ textarea:focus-visible {
 
 .reaction-stack-wrap.is-top {
     position: absolute;
-    top: -22px;
-    left: 8px;
+    top: -25px;
+    left: 0px;
     z-index: 3;
 }
 
