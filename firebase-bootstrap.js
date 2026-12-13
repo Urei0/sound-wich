@@ -883,6 +883,37 @@ function makeBackend(db, auth, user, profile) {
     return { id: ref.id, ...data };
   }
 
+  async function getMyBot() {
+    const snap = await getDoc(doc(db, "bots", uid));
+    return snap.exists() ? { id: snap.id, ...snap.data() } : null;
+  }
+
+  async function saveMyBot(roomId, { name, persona, triggerType, keywords, dailyTime, intervalHours, enabled }) {
+    const cleanName = String(name || "").trim().slice(0, 20);
+    if (!cleanName) throw new Error("ボットの名前を入力してください。");
+    const cleanPersona = String(persona || "").replace(/\s+/g, " ").trim().slice(0, 200);
+    if (!cleanPersona) throw new Error("ボットの性格・役割を入力してください。");
+    if (!["keyword", "daily", "interval"].includes(triggerType)) throw new Error("トリガーを選んでください。");
+    const kws = (Array.isArray(keywords) ? keywords : []).map((k) => String(k).trim().slice(0, 30)).filter(Boolean).slice(0, 8);
+    if (triggerType === "keyword" && !kws.length) throw new Error("キーワードを1つ以上入力してください。");
+    const nowMs = Date.now();
+    const existing = await getMyBot();
+    const hours = Math.max(1, Math.min(24, Number(intervalHours) || 1));
+    const nextRunAtMs = enabled && triggerType !== "keyword"
+      ? computeNextScheduleMs({ triggerType, dailyTime, intervalHours: hours }, nowMs)
+      : null;
+    const data = {
+      roomId, name: cleanName, persona: cleanPersona, triggerType, keywords: kws,
+      dailyTime: String(dailyTime || "09:00"), intervalHours: hours,
+      enabled: Boolean(enabled), nextRunAtMs, lastSeenMs: nowMs,
+      lastSentAtMs: existing ? (existing.lastSentAtMs ?? null) : null,
+      creatorUid: uid, creatorId: publicId, creatorName: profile.name, color: profile.avatarColor,
+      createdAtMs: existing?.createdAtMs || nowMs
+    };
+    await setDoc(doc(db, "bots", uid), data);
+    return data;
+  }
+
   async function toggleScheduledComment(scheduleId, enabled, scheduleData) {
     const nextRunAtMs = enabled ? computeNextScheduleMs(scheduleData, Date.now()) : null;
     await updateDoc(doc(db, "scheduledComments", scheduleId), { enabled: Boolean(enabled), nextRunAtMs });
@@ -1172,6 +1203,8 @@ function makeBackend(db, auth, user, profile) {
     removeRoomMember,
     clearRoomMessages,
     createScheduledComment,
+    getMyBot,
+    saveMyBot,
     toggleScheduledComment,
     deleteScheduledComment,
     askGemini,
