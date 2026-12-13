@@ -250,6 +250,14 @@
   let imageViewerState = { images: [], index: 0 };
   let mobileActionState = null;
   const geminiPendingRoomIds = new Set();
+  const geminiStatusByRoom = new Map();
+  function setGeminiStatus(roomId, text) {
+    const lines = (geminiStatusByRoom.get(roomId) || []).concat(String(text || "")).slice(-4);
+    geminiStatusByRoom.set(roomId, lines);
+    if (state.selectedRoomId !== roomId) return;
+    const el = chatMessagesEl.querySelector(".gemini-pending-bubble");
+    if (el) { el.textContent = lines.join("\n"); el.style.whiteSpace = "pre-line"; }
+  }
   const ROULETTE_COLORS = [
     "#bfdbfe", "#bbf7d0", "#fed7aa", "#fbcfe8",
     "#ddd6fe", "#fde68a", "#a5f3fc", "#e2e8f0"
@@ -405,8 +413,8 @@
 
   const chatMessagesEl = document.getElementById("chatMessages");
   const mobileMsgActionMenu = document.getElementById("mobileMsgActionMenu");
-  const mobileActionLikeBtn = document.getElementById("mobileActionLikeBtn");
-  const mobileActionLikeLabel = document.getElementById("mobileActionLikeLabel");
+  const mobileActionAnnounceBtn = document.getElementById("mobileActionAnnounceBtn");
+  const mobileActionAnnounceLabel = document.getElementById("mobileActionAnnounceLabel");
   const mobileActionReplyBtn = document.getElementById("mobileActionReplyBtn");
   const mobileActionCopyBtn = document.getElementById("mobileActionCopyBtn");
   const replyBarEl = document.getElementById("replyBar");
@@ -456,6 +464,23 @@
   const childChatFormError = document.getElementById("childChatFormError");
 
   const scheduleDrawerWrap = document.getElementById("scheduleDrawerWrap");
+  const botDrawerWrap = document.getElementById("botDrawerWrap");
+  const botForm = document.getElementById("botForm");
+  const openBotDrawerBtn = document.getElementById("openBotDrawerBtn");
+  const closeBotDrawerBtn = document.getElementById("closeBotDrawerBtn");
+  const botNameInput = document.getElementById("botNameInput");
+  const botPersonaInput = document.getElementById("botPersonaInput");
+  const botTriggerSelect = document.getElementById("botTriggerSelect");
+  const botKeywordPanel = document.getElementById("botKeywordPanel");
+  const botKeywordsInput = document.getElementById("botKeywordsInput");
+  const botDailyPanel = document.getElementById("botDailyPanel");
+  const botDailyTimeInput = document.getElementById("botDailyTimeInput");
+  const botIntervalPanel = document.getElementById("botIntervalPanel");
+  const botIntervalHoursInput = document.getElementById("botIntervalHoursInput");
+  const botEnabledInput = document.getElementById("botEnabledInput");
+  const botStatusText = document.getElementById("botStatusText");
+  const botSubmitBtn = document.getElementById("botSubmitBtn");
+  const botFormError = document.getElementById("botFormError");
   const scheduleForm = document.getElementById("scheduleForm");
   const closeScheduleDrawerBtn = document.getElementById("closeScheduleDrawerBtn");
   const scheduleTextInput = document.getElementById("scheduleTextInput");
@@ -504,6 +529,43 @@
 
   function getCodePoints(str) {
     return Array.from(String(str || ""));
+  }
+
+  function getYouTubeId(url) {
+    try {
+      const u = new URL(url);
+      const host = u.hostname.replace(/^www\.|^m\./, "");
+      let id = "";
+      if (host === "youtu.be") id = u.pathname.slice(1).split("/")[0];
+      else if (host === "youtube.com" || host === "music.youtube.com") {
+        if (u.pathname === "/watch") id = u.searchParams.get("v") || "";
+        else { const m = u.pathname.match(/^\/(?:shorts|embed|live)\/([^/?#]+)/); if (m) id = m[1]; }
+      }
+      return /^[\w-]{11}$/.test(id) ? id : "";
+    } catch { return ""; }
+  }
+
+  function renderYouTubeEmbed(bubble, videoId) {
+    const box = document.createElement("div");
+    box.className = "yt-embed";
+    const btn = document.createElement("button");
+    btn.type = "button";
+    btn.className = "yt-embed-thumb";
+    btn.setAttribute("aria-label", "YouTube動画を再生");
+    btn.style.backgroundImage = `url("https://i.ytimg.com/vi/${videoId}/hqdefault.jpg")`;
+    btn.innerHTML = '<span class="yt-embed-play"><svg viewBox="0 0 24 24" width="26" height="26" aria-hidden="true"><path d="M8 5v14l11-7z" fill="#fff"/></svg></span>';
+    btn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const frame = document.createElement("iframe");
+      frame.src = `https://www.youtube-nocookie.com/embed/${videoId}?autoplay=1&rel=0&playsinline=1`;
+      frame.allow = "autoplay; encrypted-media; picture-in-picture; fullscreen";
+      frame.allowFullscreen = true;
+      frame.loading = "lazy";
+      frame.title = "YouTube動画";
+      box.replaceChildren(frame);
+    });
+    box.appendChild(btn);
+    bubble.appendChild(box);
   }
 
   function extractFirstUrl(text) {
@@ -784,15 +846,18 @@
     closeMobileActionMenu();
 
     const copyText = getCopyableMessageText(msg);
-    const firstReaction = (window.SOUNDWICH_REACTIONS || [])[0];
-    const hasMyFirstReaction =
-      firstReaction &&
-      Array.isArray(msg.reactions?.[firstReaction.id]) &&
-      msg.reactions[firstReaction.id].includes(CURRENT_USER_ID);
     mobileActionState = { roomId, msg, row };
     row.classList.add("is-longpress-target");
-    mobileActionLikeBtn.classList.toggle("is-liked", Boolean(hasMyFirstReaction));
-    mobileActionLikeLabel.textContent = hasMyFirstReaction ? "リアクション解除" : "ハートのリアクション";
+    if (mobileActionAnnounceBtn) {
+      const room = state.rooms.find((item) => item.id === roomId);
+      const isAssistant = msg.senderType === "assistant" || msg.type === "assistant";
+      const isOwnMsg = Boolean(msg.senderUid && msg.senderUid === window.SoundwichAuth.uid);
+      const canAnnounce = !isAssistant && (isOwnMsg || (room && room.createdBy === window.SoundwichAuth.uid));
+      const announceable = canAnnounce && (msg.type !== "poll" || msg.isAnnouncement);
+      mobileActionAnnounceBtn.hidden = !announceable;
+      mobileActionAnnounceBtn.classList.toggle("is-liked", Boolean(msg.isAnnouncement));
+      if (mobileActionAnnounceLabel) mobileActionAnnounceLabel.textContent = msg.isAnnouncement ? "アナウンス解除" : "アナウンス";
+    }
     if (mobileActionCopyBtn) {
       mobileActionCopyBtn.hidden = !copyText;
     }
@@ -2341,7 +2406,10 @@
           }
 
           const firstUrl = extractFirstUrl(msg.text);
-          if (firstUrl) {
+          const ytId = firstUrl ? getYouTubeId(firstUrl) : "";
+          if (ytId) {
+            renderYouTubeEmbed(bubble, ytId);
+          } else if (firstUrl) {
             const resolvedPreview = msg.linkPreview || linkPreviewCache.get(firstUrl);
             if (resolvedPreview && resolvedPreview.title) {
               renderLinkPreviewCard(bubble, resolvedPreview);
@@ -2467,7 +2535,9 @@
         });
 
         stackWrap.append(stackBtn, detailPopover);
-        reactionStrip.appendChild(stackWrap);
+        stackWrap.classList.add("is-top");
+        wrap.classList.add("has-top-reactions");
+        wrap.appendChild(stackWrap);
       }
 
       const addReactionBtn = document.createElement("button");
@@ -2657,7 +2727,8 @@
       avatar.appendChild(createGeminiIconElement());
       const bubble = document.createElement("div");
       bubble.className = "bubble gemini-pending-bubble";
-      bubble.textContent = "Geminiが考えています…";
+      bubble.style.whiteSpace = "pre-line";
+      bubble.textContent = (geminiStatusByRoom.get(room.id) || ["Geminiに接続中…"]).join("\n");
       layout.append(avatar, bubble);
       pending.appendChild(layout);
       chatMessagesEl.appendChild(pending);
@@ -2667,15 +2738,10 @@
   }
 
   function createReactionCanvas(asset) {
-    const canvas = document.createElement("canvas");
-    canvas.width = 16; canvas.height = 16; canvas.className = "reaction-pixel-art";
-    const ctx = canvas.getContext("2d");
-    const palette = ["transparent", "#1f2937", "#ffffff", "#ef4444", "#f59e0b", "#22c55e", "#3b82f6", "#a855f7"];
-    for (let i = 0; i < 256; i++) {
-      const code = Number(asset.pixels[i] || 0);
-      if (code > 0 && palette[code]) { ctx.fillStyle = palette[code]; ctx.fillRect(i % 16, Math.floor(i / 16), 1, 1); }
-    }
-    return canvas;
+    const icon = document.createElement("span");
+    icon.className = "reaction-pixel-art";
+    icon.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">${asset.svg || ""}</svg>`;
+    return icon;
   }
 
   async function toggleMessageReaction(roomId, msg, reactionId) {
@@ -3102,6 +3168,7 @@
     const posted = await sendMessage({ text: questionText });
     if (!posted) return false;
     geminiPendingRoomIds.add(roomId);
+    geminiStatusByRoom.set(roomId, ["Workerに接続中…"]);
     renderChatPane();
     scrollChatToBottom();
     try {
@@ -3124,12 +3191,13 @@
           rouletteFormError.hidden = true;
         }
       } else {
-        await BACKEND.askGemini(roomId, promptText, history);
+        await BACKEND.askGemini(roomId, promptText, history, (text) => setGeminiStatus(roomId, text));
       }
     } catch (error) {
       alert(`Geminiを利用できませんでした: ${error.message}`);
     } finally {
       geminiPendingRoomIds.delete(roomId);
+      geminiStatusByRoom.delete(roomId);
       renderChatPane();
     }
     return true;
@@ -3537,6 +3605,62 @@
     if (e.target === imageViewerModal) imageViewerModal.hidden = true;
   });
 
+  function getRoomJoinUrl(room) {
+    if (!room || !room.talkId || room.isChildRoom) return "";
+    return `${window.location.origin}${window.location.pathname}?join=${encodeURIComponent(room.talkId)}`;
+  }
+
+  function renderRoomQr() {
+    const block = document.getElementById("roomQrBlock");
+    const box = document.getElementById("roomQrBox");
+    const copyBtn = document.getElementById("copyRoomLinkBtn");
+    if (!block || !box) return;
+    const room = state.rooms.find((r) => r.id === state.selectedRoomId);
+    const url = getRoomJoinUrl(room);
+    if (!url || typeof window.qrcode !== "function") { block.hidden = true; return; }
+    try {
+      const qr = window.qrcode(0, "M");
+      qr.addData(url);
+      qr.make();
+      box.innerHTML = qr.createSvgTag({ cellSize: 4, margin: 2, scalable: true });
+      block.hidden = false;
+      if (copyBtn) copyBtn.onclick = () => copyTextWithFeedback(url, copyBtn, "招待リンクをコピー");
+    } catch (error) {
+      console.warn("QR生成:", error);
+      block.hidden = true;
+    }
+  }
+
+  let pendingJoinTalkId = (new URLSearchParams(window.location.search).get("join") || "").trim().toLowerCase();
+  async function handleJoinLink() {
+    const talkId = pendingJoinTalkId;
+    pendingJoinTalkId = "";
+    if (!talkId) return;
+    try { window.history.replaceState(null, "", window.location.pathname + window.location.hash); } catch {}
+    const joined = state.rooms.find((r) => (r.talkId || "").toLowerCase() === talkId);
+    if (joined) { selectRoom(joined.id); return; }
+    if (!confirm(`トークID「${talkId}」のルームに参加しますか？`)) return;
+    try {
+      const joinedRoom = await BACKEND.joinRoomByTalkId(talkId);
+      if (!state.rooms.some((r) => r.id === joinedRoom.id)) {
+        state.rooms.unshift({
+          id: joinedRoom.id, talkId: joinedRoom.talkId, createdBy: joinedRoom.createdBy || "",
+          name: joinedRoom.name, bgImage: joinedRoom.bgImage || "", memberCount: joinedRoom.memberCount || 1,
+          commentCount: joinedRoom.commentCount || 0, members: [], pinned: false, baseCommentOffset: 0
+        });
+      }
+      state.selectedRoomId = joinedRoom.id;
+      state.isMobileChatOpen = true;
+      state.messagesByRoom[joinedRoom.id] = state.messagesByRoom[joinedRoom.id] || [];
+      saveState();
+      renderRoomList();
+      renderChatPane();
+      scrollChatToBottom();
+    } catch (error) {
+      alert(error.message || "ルームに参加できませんでした。");
+    }
+  }
+
   function setChatDrawer(mode) {
     activeChatDrawer = activeChatDrawer === mode ? null : mode;
     if (!activeChatDrawer) {
@@ -3550,6 +3674,7 @@
       inviteError.hidden = true;
       inviteSuccess.hidden = true;
       renderInviteDrawer();
+      renderRoomQr();
       inviteDrawerPanel.hidden = false;
       inlineRoomEditPanel.hidden = true;
       chatInlineDrawer.classList.add("is-open");
@@ -4065,6 +4190,38 @@
     return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
   }
 
+  function syncBotTriggerPanels() {
+    const mode = botTriggerSelect ? botTriggerSelect.value : "keyword";
+    if (botKeywordPanel) botKeywordPanel.hidden = mode !== "keyword";
+    if (botDailyPanel) botDailyPanel.hidden = mode !== "daily";
+    if (botIntervalPanel) botIntervalPanel.hidden = mode !== "interval";
+  }
+
+  async function loadBotForm() {
+    if (!botForm) return;
+    if (botFormError) botFormError.hidden = true;
+    try {
+      const bot = await BACKEND.getMyBot();
+      if (bot) {
+        botNameInput.value = bot.name || "";
+        botPersonaInput.value = bot.persona || "";
+        botTriggerSelect.value = bot.triggerType || "keyword";
+        botKeywordsInput.value = (bot.keywords || []).join(", ");
+        botDailyTimeInput.value = bot.dailyTime || "09:00";
+        botIntervalHoursInput.value = bot.intervalHours || 3;
+        botEnabledInput.checked = bot.enabled !== false;
+        const botRoom = state.rooms.find((room) => room.id === bot.roomId);
+        const here = bot.roomId === state.selectedRoomId;
+        botStatusText.textContent = here ? "このルームにいます。発言は20分に1回まで。" : `いまは「${botRoom ? botRoom.name : "別のルーム"}」にいます。保存するとこのルームに移動します。`;
+      } else {
+        botStatusText.textContent = "1人1個まで・発言は20分に1回まで。何を話すかはGeminiが決めます。";
+      }
+      syncBotTriggerPanels();
+    } catch (error) {
+      if (botFormError) { botFormError.textContent = error.message || "ボット情報を読み込めませんでした。"; botFormError.hidden = false; }
+    }
+  }
+
   function setScheduleTriggerTab(mode) {
     scheduleTriggerMode = mode;
     if (scheduleTriggerTabs) {
@@ -4179,6 +4336,7 @@
     const isRoulette = activeComposerDrawer === "roulette";
     const isChildChat = activeComposerDrawer === "childChat";
     const isSchedule = activeComposerDrawer === "schedule";
+    const isBot = activeComposerDrawer === "bot";
 
     pollDrawerWrap.classList.toggle("is-open", isPoll);
     pollDrawerWrap.setAttribute("aria-hidden", String(!isPoll));
@@ -4192,6 +4350,13 @@
       scheduleDrawerWrap.classList.toggle("is-open", isSchedule);
       scheduleDrawerWrap.setAttribute("aria-hidden", String(!isSchedule));
     }
+
+    if (botDrawerWrap) {
+      botDrawerWrap.classList.toggle("is-open", isBot);
+      botDrawerWrap.setAttribute("aria-hidden", String(!isBot));
+    }
+    if (openBotDrawerBtn) openBotDrawerBtn.classList.toggle("is-active", isBot);
+    if (isBot) loadBotForm();
 
     openPollModalBtn.classList.toggle("is-active", isPoll);
     openRouletteDrawerBtn.classList.toggle("is-active", isRoulette);
@@ -4321,6 +4486,37 @@
   }
 
   if (closeScheduleDrawerBtn) closeScheduleDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
+  if (closeBotDrawerBtn) closeBotDrawerBtn.addEventListener("click", () => setComposerDrawer(null));
+  if (openBotDrawerBtn) openBotDrawerBtn.addEventListener("click", () => { closeComposerPlusMenu(); setComposerDrawer("bot"); });
+  if (botTriggerSelect) botTriggerSelect.addEventListener("change", syncBotTriggerPanels);
+  if (botForm) {
+    botForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (botFormError) botFormError.hidden = true;
+      const roomId = state.selectedRoomId;
+      if (!roomId) {
+        if (botFormError) { botFormError.textContent = "先にトークルームを開いてください。"; botFormError.hidden = false; }
+        return;
+      }
+      if (botSubmitBtn) { botSubmitBtn.disabled = true; botSubmitBtn.textContent = "保存中…"; }
+      try {
+        await BACKEND.saveMyBot(roomId, {
+          name: botNameInput.value,
+          persona: botPersonaInput.value,
+          triggerType: botTriggerSelect.value,
+          keywords: botKeywordsInput.value.split(/[,、，\s]+/),
+          dailyTime: botDailyTimeInput.value,
+          intervalHours: Number(botIntervalHoursInput.value || 3),
+          enabled: botEnabledInput.checked
+        });
+        botStatusText.textContent = "保存しました。このルームにいます。発言は20分に1回まで。";
+      } catch (error) {
+        if (botFormError) { botFormError.textContent = error.message || "ボットを保存できませんでした。"; botFormError.hidden = false; }
+      } finally {
+        if (botSubmitBtn) { botSubmitBtn.disabled = false; botSubmitBtn.textContent = "ボットを保存"; }
+      }
+    });
+  }
   if (scheduleTriggerTabs) {
     scheduleTriggerTabs.addEventListener("click", (e) => {
       const btn = e.target.closest(".schedule-tab-btn");
@@ -4612,6 +4808,8 @@
       !rouletteDrawerWrap.contains(target) &&
       !(childChatDrawerWrap && childChatDrawerWrap.contains(target)) &&
       !(scheduleDrawerWrap && scheduleDrawerWrap.contains(target)) &&
+      !(botDrawerWrap && botDrawerWrap.contains(target)) &&
+      !(openBotDrawerBtn && openBotDrawerBtn.contains(target)) &&
       !openPollModalBtn.contains(target) &&
       !openRouletteDrawerBtn.contains(target) &&
       !(openScheduleDrawerBtn && openScheduleDrawerBtn.contains(target)) &&
@@ -4638,13 +4836,18 @@
     }
   });
 
-  mobileActionLikeBtn.addEventListener("click", () => {
-    if (!mobileActionState) return;
-    const { roomId, msg } = mobileActionState;
-    closeMobileActionMenu();
-    const firstReaction = (window.SOUNDWICH_REACTIONS || [])[0];
-    if (firstReaction) toggleMessageReaction(roomId, msg, firstReaction.id);
-  });
+  if (mobileActionAnnounceBtn) {
+    mobileActionAnnounceBtn.addEventListener("click", async () => {
+      if (!mobileActionState) return;
+      const { roomId, msg } = mobileActionState;
+      closeMobileActionMenu();
+      try {
+        await BACKEND.setMessageAnnouncement(roomId, msg.id, !msg.isAnnouncement);
+      } catch (error) {
+        alert(`アナウンスを変更できませんでした: ${error.message}`);
+      }
+    });
+  }
 
   mobileActionReplyBtn.addEventListener("click", () => {
     if (!mobileActionState) return;
@@ -4764,7 +4967,8 @@
     const textVal = chatInput.value;
     const imagesToSend = pendingDraftImages.slice(0, MAX_CHAT_IMAGES);
     if (!normalizeMessageText(textVal) && imagesToSend.length === 0) return;
-    const geminiPrompt = getGeminiCommand(textVal);
+    const replyingToGemini = Boolean(replyTarget && replyTarget.senderId === "gemini");
+    const geminiPrompt = getGeminiCommand(textVal) || (replyingToGemini ? normalizeMessageText(textVal) && textVal.trim() : null);
     if (geminiPrompt && imagesToSend.length === 0) {
       hideMentionSuggestions();
       const sendButton = chatForm.querySelector('button[type="submit"]');
@@ -4841,6 +5045,7 @@
     renderRoomList();
     renderChatPane();
     if (activeComposerDrawer === "schedule") renderScheduleList();
+    if (ready && pendingJoinTalkId) handleJoinLink();
     if (!didInitialAutoScroll && ready) {
       didInitialAutoScroll = true;
       requestAnimationFrame(scrollChatToBottom);
