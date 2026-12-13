@@ -892,15 +892,86 @@ function makeBackend(db, auth, user, profile) {
     await deleteDoc(doc(db, "scheduledComments", scheduleId));
   }
 
-  async function askGemini(roomId, prompt, history) {
-    const payload = await callWorker({
-      prompt: String(prompt || "このルームの直近の会話を要約してください。").slice(0, 1200),
-      history: (Array.isArray(history) ? history : []).slice(-30).map((item) => ({
-        name: String(item.name || "ユーザー").slice(0, 40),
-        text: String(item.text || "").slice(0, 1200)
-      }))
-    });
-    if (!payload.answer) throw new Error("Geminiから回答を得られませんでした。");
+  async function askGemini(roomId, prompt, history, onStatus = () => {}) {
+    const workerUrl = String(window.SOUNDWICH_GEMINI_WORKER_URL || "").trim();
+    if (!workerUrl) {
+      throw new Error("Gemini Worker URLが未設定です。firebase-config.jsにCloudflare WorkerのURLを設定してください。");
+    }
+    const idToken = await user.getIdToken();
+    const controller = new AbortController();
+    const timeoutId = setTimeout(() => controller.abort(), 45000);
+    let payload = null;
+
+    try {
+      const response = await fetch(workerUrl, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          "Authorization": `Bearer ${idToken}`
+        },
+        body: JSON.stringify({
+          stream: true,
+          prompt: String(prompt || "このルームの直近の会話を要約してください。").slice(0, 1200),
+          history: (Array.isArray(history) ? history : []).slice(-30).map((item) => ({
+            name: String(item.name || "ユーザー").slice(0, 40),
+            text: String(item.text || "").slice(0, 1200)
+          }))
+        }),
+        signal: controller.signal
+      });
+
+      const contentType = String(response.headers.get("content-type") || "");
+      if (!response.ok) {
+        const errData = await response.json().catch(() => ({}));
+        throw new Error(errData.error || `Workerがエラーを返しました (HTTP ${response.status})`);
+      }
+
+      if (contentType.includes("application/x-ndjson") && response.body) {
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (true) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const lines = buffer.split("\n");
+          buffer = lines.pop() || "";
+          for (const line of lines) {
+            const trimmed = line.trim();
+            if (!trimmed) continue;
+            let evt = null;
+            try { evt = JSON.parse(trimmed); } catch { continue; }
+            if (evt.type === "status" && evt.text) {
+              onStatus(evt.text);
+            } else if (evt.type === "error") {
+              throw new Error(evt.error || "接続失敗");
+            } else if (evt.type === "done" && evt.result) {
+              payload = evt.result;
+            }
+          }
+        }
+        if (buffer.trim()) {
+          let tailEvt = null;
+          try { tailEvt = JSON.parse(buffer.trim()); } catch {}
+          if (tailEvt?.type === "error") throw new Error(tailEvt.error || "接続失敗");
+          if (tailEvt?.type === "done" && tailEvt.result) payload = tailEvt.result;
+        }
+      } else {
+        payload = await response.json().catch(() => ({}));
+      }
+    } catch (err) {
+      if (err?.name === "AbortError") {
+        throw new Error("接続失敗: 応答がタイムアウトしました。もう一度お試しください。");
+      }
+      throw err;
+    } finally {
+      clearTimeout(timeoutId);
+    }
+
+    if (!payload || !payload.answer) {
+      throw new Error("接続失敗: Geminiから回答を得られませんでした。");
+    }
 
     const now = Date.now();
     const messageId = `gemini_${now}_${Math.random().toString(36).slice(2, 7)}`;
